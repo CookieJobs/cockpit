@@ -3,32 +3,44 @@ capabilities:
     status: implemented
     risk_level: write
     release_suite: true
-    command: [".venv312/bin/pytest", "app/tests/harness", "app/tests/test_api_polish_cv_harness.py", "-q"]
+    command: ["pytest", "app/tests/harness", "app/tests/test_api_polish_cv_harness.py", "-q"]
     required_dependencies: []
   - id: report_composition
     status: implemented
     risk_level: write
     release_suite: true
-    command: [".venv312/bin/pytest", "app/tests/test_composer.py", "app/tests/test_ready_only_output_boundaries.py", "app/tests/test_report_workspace_invariants.py", "-q"]
+    command: ["pytest", "app/tests/test_composer.py", "app/tests/test_ready_only_output_boundaries.py", "app/tests/test_report_workspace_invariants.py", "-q"]
     required_dependencies: []
   - id: mcp_write_path
     status: implemented
     risk_level: write
     release_suite: true
-    command: [".venv312/bin/pytest", "app/tests/test_mcp_server.py", "-q"]
+    command: ["pytest", "app/tests/test_mcp_server.py", "-q"]
     required_dependencies: ["mcp"]
-  - id: constitution
+  - id: invariants
     status: implemented
     risk_level: destructive
     release_suite: true
-    command: [".venv312/bin/pytest", "app/tests/constitution", "-q"]
+    command: ["pytest", "app/tests/invariants", "-q"]
     required_dependencies: []
   - id: synthetic_dogfooding
     status: implemented
     risk_level: write
     release_suite: true
-    command: [".venv312/bin/pytest", "app/tests/harness/test_synthetic_fixtures.py", "app/tests/harness/test_synthetic_runner.py", "app/tests/harness/test_synthetic_reports.py", "app/tests/harness/test_synthetic_review.py", "-q"]
+    command: ["pytest", "app/tests/harness/test_synthetic_fixtures.py", "app/tests/harness/test_synthetic_runner.py", "app/tests/harness/test_synthetic_reports.py", "app/tests/harness/test_synthetic_review.py", "-q"]
     required_dependencies: []
+  - id: candidate_pool
+    status: implemented
+    risk_level: write
+    release_suite: true
+    command: ["pytest", "app/tests/test_candidates.py", "app/tests/test_skills.py", "-q"]
+    required_dependencies: []
+  - id: agent_capture
+    status: implemented
+    risk_level: write
+    release_suite: true
+    command: ["pytest", "app/tests/test_mcp_server.py", "app/tests/test_integrations.py", "-q"]
+    required_dependencies: ["mcp"]
   - id: refiner
     status: future
     risk_level: read
@@ -45,5 +57,5 @@ capabilities:
     status: implemented
     risk_level: read
     release_suite: true
-    command: [".venv312/bin/pytest", "app/tests/test_composer.py", "app/tests/test_portability.py", "app/tests/test_core_loop_cross_entry.py", "app/tests/harness/test_completion_feedback_loop.py", "-q"]
+    command: ["pytest", "app/tests/test_composer.py", "app/tests/test_portability.py", "app/tests/test_core_loop_cross_entry.py", "app/tests/harness/test_completion_feedback_loop.py", "-q"]
     required_dependencies: []

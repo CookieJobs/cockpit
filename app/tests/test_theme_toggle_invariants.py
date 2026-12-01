@@ -404,6 +404,32 @@ def test_end_to_end_theme_core_runs():
 # ===== 端到端: 编译产物用 var() (lesson #27 复发检测) =====
 
 
+def _locate_cockpit_dev_server() -> tuple[str | None, str]:
+    """找到真正的 cockpit dev server，避免抓到别的项目的 CSS。"""
+    import os as _os
+    import urllib.request as _ur
+    import urllib.error as _ue
+
+    candidates: list[str] = []
+    explicit = _os.environ.get("COCKPIT_WEB_URL")
+    if explicit:
+        candidates.append(explicit)
+    for port in (3100, 3002, 3001, 3000, 3005):
+        candidates.append(f"http://localhost:{port}/")
+
+    for url in candidates:
+        try:
+            with _ur.urlopen(url, timeout=3) as resp:
+                html = resp.read().decode("utf-8", errors="ignore")
+        except (_ue.URLError, _ue.HTTPError, TimeoutError, OSError):
+            continue
+        lowered = html.lower()
+        # cockpit 的 <title> 是 "Cockpit · 你的个人项目驾驶舱"
+        if "cockpit" in lowered and "/_next/static/css/app/layout.css" in html:
+            return url, html
+    return None, ""
+
+
 def test_compiled_css_uses_css_variables_not_literals():
     """lesson #27 立 (2026-08-02): 锁"编译产物用 var()", 不能再"只 grep 源码字符串"。
 
@@ -414,16 +440,17 @@ def test_compiled_css_uses_css_variables_not_literals():
     import urllib.request as _ur
     import urllib.error as _ue
 
-    dev_url = "http://localhost:3002/"
-    try:
-        with _ur.urlopen(dev_url, timeout=5) as resp:
-            html = resp.read().decode("utf-8")
-    except (_ue.URLError, _ue.HTTPError, TimeoutError) as e:
-        pytest.skip(f"dev server 没起来 ({dev_url}): {e} — 本地没起服务就跳过")
+    # 2026-11-29 修: 以前硬编码 :3002。这个端口被别的 Next 项目占用时，测试会去
+    # 抓**别人的** CSS，然后报「lesson #27 复发」——一次误导性的假失败（实测 :3002
+    # 上是另一个叫「今天鸭」的项目）。现在改为自动发现 cockpit dev server：
+    # 先认 COCKPIT_WEB_URL，再按常见端口探测，且必须确认页面确实是 cockpit。
+    base_url, html = _locate_cockpit_dev_server()
+    if base_url is None:
+        pytest.skip("没找到 cockpit dev server（可设 COCKPIT_WEB_URL=http://localhost:xxxx）")
 
     m = _re.search(r"(/_next/static/css/app/layout\.css\?v=\d+)", html)
     assert m, "页面 HTML 里没找到 layout.css?v=xxx 引用 — dev server 没编译好?"
-    css_url = "http://localhost:3002" + m.group(1)
+    css_url = base_url.rstrip("/") + m.group(1)
 
     try:
         with _ur.urlopen(css_url, timeout=5) as resp:

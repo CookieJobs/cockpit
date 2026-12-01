@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 
@@ -9,7 +10,7 @@ def test_fake_fixture_cli_writes_stable_report(tmp_path: Path) -> None:
     output = tmp_path / "report.json"
     result = subprocess.run(  # noqa: S603
         [
-            ".venv312/bin/python",
+            sys.executable,
             "app/scripts/run_achievement_harness.py",
             "--fake-fixture",
             "--output",
@@ -30,7 +31,7 @@ def test_fake_fixture_cli_writes_stable_report(tmp_path: Path) -> None:
 def test_gate_cli_returns_nonzero_with_blocking_reasons() -> None:
     result = subprocess.run(  # noqa: S603
         [
-            ".venv312/bin/python",
+            sys.executable,
             "app/scripts/run_achievement_harness.py",
             "--fake-fixture",
             "--gate",
@@ -50,7 +51,7 @@ def test_cli_can_run_current_baseline_suite_only(tmp_path: Path) -> None:
     output = tmp_path / "current.json"
     result = subprocess.run(  # noqa: S603
         [
-            ".venv312/bin/python",
+            sys.executable,
             "app/scripts/run_achievement_harness.py",
             "--fake-fixture",
             "--suite",
