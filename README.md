@@ -265,7 +265,9 @@ make clean                   # 清 Python 缓存
 ## 文档
 
 - 📄 [产品需求文档 (PRD)](./docs/PRD.md)
-- 📄 [设计文档](./docs/design.md)（如有）
+- 🏗️ [AI Native 架构](./docs/architecture/ai-native-architecture-v1.md)
+- 📚 [Changelog — 决策史与推翻链](./docs/changelog/README.md)
+- 🐛 [Lessons — 踩过的坑](./docs/lessons/README.md)
 
 ## 相关项目
 

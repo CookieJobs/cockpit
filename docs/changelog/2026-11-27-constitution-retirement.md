@@ -1,7 +1,5 @@
 # 2026-11-27 — 废止 AI 宪法 v1（`.ai/AI_CTO.md`），边界并入 GOAL.md
 
-> **后续（2026-12-01）**：本文件提到的 `docs/GOAL.md` 也已被删除，见 [2026-12-01 删除 GOAL.md 与 harness 说明书](2026-12-01-remove-goal-and-harness-docs.md)。本文件仅作考古，其中的 GOAL.md 引用不再有效。
-
 > 类型：文档架构收敛 · 无运行时变更
 > 影响文件：`.ai/AI_CTO.md`（删除）· `docs/GOAL.md`（+4 节）· `AGENTS.md`（+1 节）· `README.md` · `app/tests/invariants/`（更名）· `docs/harness/capabilities-v1.yaml`
 

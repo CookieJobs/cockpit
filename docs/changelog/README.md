@@ -15,10 +15,9 @@
 ### 现行版本
 
 | 日期 | 主题 | 关联 Lessons | 详情 |
-| 2026-12-01 | **删除 GOAL.md 与 harness 说明书 — 产品方向由维护者掌握；保留 yaml 与测试** | — | [→](2026-12-01-remove-goal-and-harness-docs.md) |
 | 2026-11-30 | **桌面应用化 Step 0–2 — 单端口生产模式 + PWA + Tauri 壳（托盘/热键/随手记），零成本** | — | [→](2026-11-30-desktop-app-step0-2.md) |
 | 2026-11-29 | **候选池 + Agent 读手 + 周报导入 — 成就一等公民、确认链路打通、ownership 区分作者** | — | [→](2026-11-29-candidate-pool-agent-capture.md) |
-| 2026-11-27 | **废止 AI 宪法 v1 — 边界并入 GOAL.md（该文件已于 12-01 删除）、测试更名 invariants** | — | [→](2026-11-27-constitution-retirement.md) |
+| 2026-11-27 | **废止 AI 宪法 v1 — 边界并入 GOAL.md、测试更名 invariants** | — | [→](2026-11-27-constitution-retirement.md) |
 | 2026-08-23 | **草稿降摩擦 (outcome 可空 + ⏳ 之后补) v1 — 不动宪法 §2.4, 借已有 pending 状态机** | [#14](../lessons/01-frontend-ux-bugs.md) | [→](2026-08-23-v0.3-draft-defer.md) |
 | 2026-08-11 | **核心闭环收敛 — ready-only Composer、本地可迁移备份与反馈去重** | [#32](../lessons/02-llm-pitfalls.md) | [→](2026-08-11-core-loop-consolidation.md) |
 | 2026-08-11 | **视觉语义刷新 — indigo 交互 / gold 成就资产 / orange 风险，成就库去嵌套卡片** | [#31](../lessons/05-theme-system.md) · [#27](../lessons/05-theme-system.md) | [→](2026-08-11-visual-language-refresh.md) |

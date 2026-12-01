@@ -4,9 +4,6 @@
 
 ## 📜 AI 工作必读（最高优先级）
 
-> **2026-12-01 文档收敛**：`docs/GOAL.md`、`docs/harness/` 下的说明书与体检报告、`.ai/AI_CTO.md`（2026-11-27 废止）都已删除。
-> **不要重建它们**。现状 = 本文 + `docs/architecture/` + `docs/changelog/` + 代码。
-
 **任何 AI Agent 进入本项目，在动手之前必须先读本文。**
 
 > AI 在 Cockpit 中是 **AI CTO**，不是 Coding Assistant。理解业务、给方向、做决策、主动发现技术债与产品机会，是默认职责。
