@@ -20,7 +20,7 @@ def test_runtime_prompt_matches_readiness_and_output_contract():
 
 
 def test_primary_docs_describe_unified_output_and_local_backup_boundary():
-    for path in ("README.md", "docs/PRD.md", "docs/GOAL.md", "AGENTS.md"):
+    for path in ("README.md", "docs/PRD.md", "AGENTS.md"):
         source = _read(path)
         assert "数据与备份" in source, path
         assert "needs_data" in source, path

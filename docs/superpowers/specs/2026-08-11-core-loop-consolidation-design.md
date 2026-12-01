@@ -1,10 +1,15 @@
 # Cockpit 核心闭环收敛与产品减法 Spec
 
+> ⚠️ **历史文档（2026-11-27 起）**：本文写作时依据的 `.ai/AI_CTO.md`（AI 宪法 v1）**已废止并删除**，
+> 其内容已并入 [`docs/GOAL.md`](../../GOAL.md)（边界 + 不变量）与 [`AGENTS.md`](../../../AGENTS.md)（做不做 5 问）。
+> 本文作为历史记录保留，不追改其中的"宪法"表述；引用请以现行 GOAL.md / AGENTS.md 为准。
+
+
 > 日期：2026-08-11
 > 状态：待维护者最终审阅后进入实施计划
 > 面向执行者：Terra 或其他实现模型
 > 性质：产品决策 + 技术行为契约，不是逐行实现计划
-> 上位约束：[`.ai/AI_CTO.md`](../../../.ai/AI_CTO.md) · [`docs/GOAL.md`](../../GOAL.md) · [`docs/architecture/ai-native-architecture-v1.md`](../../architecture/ai-native-architecture-v1.md)
+> 上位约束：`.ai/AI_CTO.md`（2026-11-27 已废止）· [`docs/GOAL.md`](../../GOAL.md) · [`docs/architecture/ai-native-architecture-v1.md`](../../architecture/ai-native-architecture-v1.md)
 
 ## 1. 执行摘要
 

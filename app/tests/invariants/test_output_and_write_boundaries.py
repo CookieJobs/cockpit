@@ -1,4 +1,7 @@
-"""L2 tests for evidence-grounded achievement write and output boundaries."""
+"""L2 tests for evidence-grounded achievement write and output boundaries.
+
+Boundary: 不编造数据；正式输出只用 ready 资产（不变量，见 AGENTS.md）。
+"""
 
 from pathlib import Path
 
@@ -10,7 +13,7 @@ from app.core.models import CVStatus, ProjectCreate, TaskCreate
 
 @pytest.mark.asyncio
 async def test_incomplete_completion_never_becomes_ready(temp_db) -> None:
-    project = await storage.add_project(ProjectCreate(name="宪法测试"))
+    project = await storage.add_project(ProjectCreate(name="不变量测试"))
     task = await storage.add_task(TaskCreate(project=project.id, title="发布登录优化"))
 
     achievement = await storage.complete_task(

@@ -145,7 +145,7 @@ export function CompleteTaskModal({
     if (!c) return; // 兜底: cv 有默认值, 理论上不会空, 留个保险
     // 2026-08-23: outcome 为空 = 用户选了"先存草稿稍后再补", 强制走 pending
     // (即使前端选了 ready/needs_data 也会被后端 storage 兜底 — 见 storage.py:934)。
-    // 这条路径不破坏宪法 §2.4: 用户明确选了"暂存", 系统尊重,
+    // 这条路径不编造数据: 用户明确选了"暂存", 系统尊重,
     // 但 achievement 不会进报告/CV, 直到用户在成就库补全 outcome + cv。
     const finalCvStatus: CVStatus = forcePending || !o ? "pending" : cvStatus;
     setSubmitting(true);
@@ -249,7 +249,7 @@ export function CompleteTaskModal({
         </div>
 
         {/* outcome（可选）— 主流程字段, 但允许留空走"之后补" 草稿 (2026-08-23 改)
-            哲学: 沉淀质量 > 采集数量 (AI_CTO §2.1), 但用户当下如果只想"打勾",
+            哲学: 沉淀质量 > 采集数量, 但用户当下如果只想"打勾",
             不该被强制卡。空 outcome → 后端强制 cv_status=pending, 跟现有草稿流一致,
             不会进报告/CV, 直到用户在成就库补全 outcome + cv。 */}
         <div className="px-5 pt-4">

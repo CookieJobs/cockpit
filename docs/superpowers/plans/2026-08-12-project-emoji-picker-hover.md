@@ -1,5 +1,10 @@
 # Project Emoji Picker Hover Implementation Plan
 
+> ⚠️ **历史文档（2026-11-27 起）**：本文写作时依据的 `.ai/AI_CTO.md`（AI 宪法 v1）**已废止并删除**，
+> 其内容已并入 [`docs/GOAL.md`](../../GOAL.md)（边界 + 不变量）与 [`AGENTS.md`](../../../AGENTS.md)（做不做 5 问）。
+> 本文作为历史记录保留，不追改其中的"宪法"表述；引用请以现行 GOAL.md / AGENTS.md 为准。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Make the project-emoji picker discoverable but visually quiet, without changing its data model or interaction semantics.

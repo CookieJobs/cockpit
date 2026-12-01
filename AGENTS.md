@@ -4,19 +4,43 @@
 
 ## 📜 AI 工作必读（最高优先级）
 
-**任何 AI Agent 进入本项目，在动手之前必须先读** [`.ai/AI_CTO.md`](./.ai/AI_CTO.md) **（AI 宪法 v1）**。
+> **2026-12-01 文档收敛**：`docs/GOAL.md`、`docs/harness/` 下的说明书与体检报告、`.ai/AI_CTO.md`（2026-11-27 废止）都已删除。
+> **不要重建它们**。现状 = 本文 + `docs/architecture/` + `docs/changelog/` + 代码。
+
+**任何 AI Agent 进入本项目，在动手之前必须先读本文。**
 
 > AI 在 Cockpit 中是 **AI CTO**，不是 Coding Assistant。理解业务、给方向、做决策、主动发现技术债与产品机会，是默认职责。
+>
+> **但产品方向和不可逆决策由维护者拍板 —— AI 是军师，人是主公。**
+> 维护者对产品的每个决定都是深思熟虑后的最终决定，**AI 不重新定义产品、不重开已决的辩论**；
+> AI 该做的是把决定执行好，并如实报告技术事实（能不能做、会不会坏、哪里会断）。
 
-读完宪法再按需深入：
+然后按需深入：
 
 | 文件 | 何时读 | 性质 |
 |---|---|---|
-| [`.ai/AI_CTO.md`](./.ai/AI_CTO.md) | **必读** | 宪法 — 角色、边界、不可妥协的原则 |
-| [`docs/GOAL.md`](./docs/GOAL.md) | **必读** | 产品目标 — 哲学、路线、差异化 |
+| 本文 §做不做：5 个问题 | **加功能前** | 决策清单 |
 | [`docs/architecture/ai-native-architecture-v1.md`](./docs/architecture/ai-native-architecture-v1.md) | 改 AI 子系统前 | 操作系统层 — 抽象层、接口契约、不变量 |
-| [`docs/harness/achievement-distillation-harness-v1.md`](./docs/harness/achievement-distillation-harness-v1.md) | 改成就蒸馏能力前 | Capability 评估契约 — 指标、不退化下限 |
+| [`docs/changelog/`](./docs/changelog/README.md) | 改产品行为前 | 决策史 + 推翻链 — "为什么这么设计" |
 | [`docs/lessons/`](./docs/lessons/README.md) | 写代码/做 UX 前 | 历史踩坑 — 27 条已修过的真实教训 |
+
+---
+
+## 🚦 做不做：5 个问题（加功能前先过一遍）
+
+> 2026-11-27 从已废止的宪法 §5.3 迁入。这是本项目最实用的决策工具，**不要跳过**。
+
+任何新功能 / 新方向，按顺序问：
+
+1. 这个功能服务的是**人**还是 **agent**？如果是 agent → 砍
+2. 这个功能让**沉淀**变多了还是变少了？变少了 → 砍
+3. 这个功能在**维护者自己的周报里会出现吗**？不会 → 砍
+4. 这个功能 **6 个月后**回头看，是加分项还是负担？是负担 → 砍
+5. 这个功能是**防御性**的（不让用户受伤）还是**进攻性**的（让数据好看）？只允许防御性
+
+**其中 2 个以上指向"砍"，就砍。**
+
+> 维护者自己也要受这 5 条约束 —— 自己想做的功能同样要过一遍。
 
 ---
 
@@ -24,14 +48,12 @@
 
 **主目标**：把 cockpit 打造成 **"AI 工作流记忆 → 履历生成 OS"** — 一次沉淀，多次输出。
 
-完整目标档 → [`docs/GOAL.md`](./docs/GOAL.md)（必读）
-
 **快速理解三件事**：
 1. **产品定位**：服务**人**（不是服务 agent）— 这是跟 mem9.ai 的核心差异点
 2. **核心哲学**：成就库是单一数据源，周报/月报/年终/CV 是不同模板视图
-3. **当前版本**：v0.2 起点，**下一个动作是 v0.3 沉淀智能化**
+3. **进度**：以 `docs/changelog/` 最新条目和代码实际状态为准，不要相信任何写在文档里的"当前版本号"
 
-**Agent 在本项目的角色**：产品专家 + 技术专家 + 差异化顾问 + 打工人本人。详见 `docs/GOAL.md`。
+**Agent 在本项目的角色**：产品专家 + 技术专家 + 差异化顾问 + 打工人本人。
 
 ---
 
@@ -112,6 +134,19 @@
 - 设置页“数据与备份”导出 `cockpit-career-memory` 本地包；不包含 `settings`、API Key 或环境变量。
 - 导入必须先预览、明确确认并创建数据库备份；首版拒绝 ID 冲突，不合并、不覆盖。
 - 成就 `needs_data` 是待补证据状态，不能进入周报、月度总结、述职或 CV 正式输出。
+
+## 候选池 ≠ 成就库（2026-11-29 立）
+
+- **候选池**（`achievement_candidates` 表）是"可能值得沉淀"的暂存区，来源：agent 读手（MCP `capture_candidate`）、周报导入、手动。**永不自动入库、永不进周报/CV**。
+- **成就库**（`achievements`）只收用户**认领**过的条目。认领即确认（写 `cv_confirmed_at`）。
+- 成就已是一等公民：`task_id` 可为 null（历史回填不造"幽灵任务"），带 `source` / `occurred_on` / `evidence`。
+- `needs_data` 不是死胡同：用户可在成就库点「确认 CV」（`POST /api/achievements/{id}/confirm`）；`unmet_reasons` 在读时重算并返回，告诉用户差什么。
+- ownership 守卫区分作者：**LLM 生成**严格拦越级（参与→主导），**用户手写/确认**只拦无来源数字与实体。
+- 采集通道原则：**只采集"会蒸发"的东西**。本地 git 可再生 → 不采（维护者 2026-11-28 否决）。
+
+完整决策与证据 → [`docs/changelog/2026-11-29-candidate-pool-agent-capture.md`](./docs/changelog/2026-11-29-candidate-pool-agent-capture.md)
+
+---
 
 ## 设计哲学：对话驱动 vs 看板 inline edit 的边界（2026-07-16 立）
 

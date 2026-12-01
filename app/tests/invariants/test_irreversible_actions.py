@@ -1,4 +1,7 @@
-"""L2 test for the explicit confirmation protocol around destructive operations."""
+"""L2 test: destructive operations must keep the explicit confirmation protocol.
+
+Boundary: 替用户做不可逆决策必须二次确认（不变量，见 AGENTS.md）。
+"""
 
 from pathlib import Path
 

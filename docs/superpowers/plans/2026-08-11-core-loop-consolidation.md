@@ -1,5 +1,10 @@
 # Core Loop Consolidation Implementation Plan
 
+> ⚠️ **历史文档（2026-11-27 起）**：本文写作时依据的 `.ai/AI_CTO.md`（AI 宪法 v1）**已废止并删除**，
+> 其内容已并入 [`docs/GOAL.md`](../../GOAL.md)（边界 + 不变量）与 [`AGENTS.md`](../../../AGENTS.md)（做不做 5 问）。
+> 本文作为历史记录保留，不追改其中的"宪法"表述；引用请以现行 GOAL.md / AGENTS.md 为准。
+
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use `superpowers:subagent-driven-development` (recommended) or `superpowers:executing-plans` to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** 收敛 Cockpit 为“任务完成 → 有证据的成就 → 用户确认 → ready-only 输出”的可信本地闭环，同时完成 Spec 规定的产品减法、可携带性和两周真实自用验证。
