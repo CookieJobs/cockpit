@@ -29,7 +29,13 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 from app.core.focus import sort_focus
 from app.core.models import (
     Achievement,
+    AchievementCandidate,
     AchievementUpdate,
+    CANDIDATE_STATUS_ACCEPTED,
+    CANDIDATE_STATUS_DISCARDED,
+    CANDIDATE_STATUS_PENDING,
+    CandidateAccept,
+    CandidateCreate,
     ChatMessage,
     ChatSession,
     ChecklistItem,
@@ -167,8 +173,9 @@ class AchievementORM(Base):
 
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     date: Mapped[date] = mapped_column(Date, nullable=False, default=date.today)
-    task_id: Mapped[str] = mapped_column(String(64), nullable=False)
-    project_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 2026-11-29: 可空 — 历史回填/证据驱动的成就没有任务, 不再制造"幽灵任务"
+    task_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    project_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     project: Mapped[str] = mapped_column(String(200), nullable=False)  # 名称快照
     title: Mapped[str] = mapped_column(String(500), nullable=False)  # 标题快照
     outcome: Mapped[str] = mapped_column(Text, default="", nullable=False)
@@ -181,6 +188,34 @@ class AchievementORM(Base):
     # 2026-08-01: 用户对追问的答案 (JSON dict {q_idx: answer})
     follow_up_answers_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
     distillation_trace_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True, index=True)
+    # 2026-11-29: 来源 — task_completion / recall / mcp / weekly_import / manual
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="task_completion")
+    # 2026-11-29: 工作「发生」的日期（回填历史时 ≠ 落库日期，周报按此过滤）
+    occurred_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    # 2026-11-29: 证据（JSON）— 文件路径 / week report 片段 / 会话 id，认领时可核对
+    evidence_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    # 2026-11-29: 用户确认最终 CV 的时间戳（落库后 needs_data 才能被重新评估）
+    cv_confirmed_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class AchievementCandidateORM(StringPKMixin, CreatedDateTimeMixin, Base):
+    """候选池 (2026-11-29 立) — 与成就库物理隔离，永不自动入库、不进任何输出。
+
+    生命周期: pending → accepted (生成一条 achievement) / discarded。
+    来源: mcp(agent 读手) / weekly_import(周报) / manual(手写) / recall(考古)。
+    """
+
+    __tablename__ = "achievement_candidates"
+
+    source: Mapped[str] = mapped_column(String(32), nullable=False, default="mcp")
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    outcome: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    cv: Mapped[str] = mapped_column(Text, default="", nullable=False)
+    project_hint: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    occurred_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    evidence_json: Mapped[str] = mapped_column(Text, default="{}", nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    accepted_achievement_id: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
 
 class SettingsORM(UpdatedDateTimeMixin, Base):
@@ -344,7 +379,89 @@ async def _run_schema_migrations(conn) -> Path | None:
     await _migrate_add_column(conn, "tasks", "completed_at", "DATE")
     # 2026-08-11: project.emoji 字段 (NULL 允许, 老数据走 hash 兜底零破坏)
     await _migrate_add_column(conn, "projects", "emoji", "VARCHAR(32)")
+    # 2026-11-29: 成就一等公民 — task_id 可空 + 来源/发生日期/证据/确认时间戳
+    await _migrate_achievements_event_first(conn)
     return await _migrate_drop_task_draft_column(conn)
+
+
+async def _migrate_achievements_event_first(conn) -> None:
+    """2026-11-29 立: 把 achievements 从"任务的附属品"升级为一等公民。
+
+    三件事:
+    1. ``task_id`` / ``project_id`` 改可空 —— 历史回填与证据驱动的成就没有任务，
+       不再为了挂一条成就去造"幽灵任务"（真库实测过这个污染）。
+    2. 加 ``source`` / ``occurred_on`` / ``evidence_json`` / ``cv_confirmed_at``
+       —— 来源可审计、时间线可过滤、确认可追溯（否则 needs_data 永远无法被重新评估）。
+    3. 回填老数据: source=task_completion、occurred_on=date、已 ready 的行视为已确认。
+
+    SQLite 不支持 ALTER COLUMN，所以要重建表；重建前按项目惯例先备份数据库文件。
+    幂等: 只在 ``task_id`` 仍是 NOT NULL 时重建，之后重复启动是 no-op。
+    """
+    try:
+        rows = (await conn.exec_driver_sql("PRAGMA table_info(achievements)")).fetchall()
+    except Exception:
+        return
+    if not rows:
+        return
+    info = {row[1]: row for row in rows}
+    task_id_notnull = bool(info["task_id"][3]) if "task_id" in info else False
+
+    if task_id_notnull:
+        await _backup_database_file(conn, "achievements-event-first")
+        # 旧表上的索引会跟着 RENAME 一起留着，先删掉避免新建同名索引冲突
+        for index_name in ("ix_achievements_distillation_trace_id",):
+            await conn.exec_driver_sql(f"DROP INDEX IF EXISTS {index_name}")
+        await conn.exec_driver_sql("ALTER TABLE achievements RENAME TO achievements__legacy")
+        await conn.run_sync(Base.metadata.create_all)
+        new_columns = {
+            row[1]
+            for row in (await conn.exec_driver_sql("PRAGMA table_info(achievements)")).fetchall()
+        }
+        shared = [name for name in info if name in new_columns]
+        column_list = ", ".join(f'"{name}"' for name in shared)
+        await conn.exec_driver_sql(
+            f"INSERT INTO achievements ({column_list}) SELECT {column_list} FROM achievements__legacy"
+        )
+        await conn.exec_driver_sql("DROP TABLE achievements__legacy")
+        logger.info("Migrated achievements: task_id now nullable (table rebuilt, data copied)")
+
+    # 加列（新建库走到这里时列已存在，静默跳过）
+    await _migrate_add_column(conn, "achievements", "source", "VARCHAR(32) NOT NULL DEFAULT 'task_completion'")
+    await _migrate_add_column(conn, "achievements", "occurred_on", "DATE")
+    await _migrate_add_column(conn, "achievements", "evidence_json", "TEXT NOT NULL DEFAULT '{}'")
+    await _migrate_add_column(conn, "achievements", "cv_confirmed_at", "DATETIME")
+
+    # 回填（幂等）
+    try:
+        await conn.exec_driver_sql(
+            "UPDATE achievements SET source = 'task_completion' WHERE source IS NULL OR source = ''"
+        )
+        await conn.exec_driver_sql("UPDATE achievements SET occurred_on = date WHERE occurred_on IS NULL")
+        # 历史上已经是 ready 的行 = 当时用户确认过；迁移时刻补一个时间戳，避免被误判成"未确认"
+        await conn.exec_driver_sql(
+            "UPDATE achievements SET cv_confirmed_at = datetime('now') "
+            "WHERE cv_status = 'ready' AND cv_confirmed_at IS NULL"
+        )
+    except Exception as error:  # pragma: no cover - 迁移不该阻断启动
+        logger.warning("achievements 回填跳过: %s", error)
+
+
+async def _backup_database_file(conn, tag: str) -> Path | None:
+    """破坏性迁移前复制一份数据库文件（沿用 task draft 迁移的惯例）。"""
+    try:
+        database_rows = (await conn.exec_driver_sql("PRAGMA database_list")).fetchall()
+    except Exception:
+        return None
+    database_path = next((Path(row[2]) for row in database_rows if row[1] == "main" and row[2]), None)
+    if database_path is None or not database_path.exists():
+        return None
+    timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
+    backup_path = database_path.with_name(
+        f"{database_path.stem}.before-{tag}-{timestamp}-{uuid.uuid4().hex[:8]}{database_path.suffix}"
+    )
+    shutil.copy2(database_path, backup_path)
+    logger.info("Schema migration backup: %s", backup_path)
+    return backup_path
 
 
 async def _migrate_drop_task_draft_column(conn) -> Path | None:
@@ -512,8 +629,43 @@ def _achievement_to_pydantic(a: AchievementORM, *, unmet_reasons: Optional[list[
         follow_up_questions=json.loads(a.follow_up_questions_json or "[]"),
         follow_up_answers=json.loads(a.follow_up_answers_json or "{}"),
         distillation_trace_id=a.distillation_trace_id,
-        unmet_reasons=unmet_reasons or [],
+        source=a.source or "task_completion",
+        occurred_on=a.occurred_on,
+        evidence=json.loads(a.evidence_json or "{}"),
+        cv_confirmed_at=a.cv_confirmed_at,
+        unmet_reasons=unmet_reasons if unmet_reasons is not None else _read_time_unmet_reasons(a),
     )
+
+
+def _read_time_unmet_reasons(a: AchievementORM) -> list[str]:
+    """2026-11-29 立: 成就库列表要能回答"还差什么"。
+
+    之前 unmet_reasons 只在写入那一刻返回、从不落库，用户看到「还差数据」却不知道差什么。
+    这里按当前落库状态重算一遍（纯函数、不写库）：
+    - cv_confirmed_at 落库后，"CV 尚未确认" 这条可以真正被满足，而不是永远拦着。
+    """
+    try:
+        decision = derive_achievement_readiness(
+            task_title=a.title,
+            outcome=a.outcome or "",
+            cv=a.cv or "",
+            requested_status=CVStatus.READY,
+            follow_up_questions=json.loads(a.follow_up_questions_json or "[]"),
+            follow_up_answers=json.loads(a.follow_up_answers_json or "{}"),
+            final_cv_confirmed=a.cv_confirmed_at is not None,
+            cv_regenerated_after_answers=True,
+            provenance=_provenance_guardrail(
+                task_title=a.title,
+                outcome=a.outcome or "",
+                reflection=a.reflection or "",
+                cv=a.cv or "",
+                answers=json.loads(a.follow_up_answers_json or "{}"),
+                trust_ownership=True,
+            ),
+        )
+    except Exception:  # pragma: no cover - 读路径不该因为推导失败而 500
+        return []
+    return decision.unmet_reasons
 
 
 def _session_to_pydantic(s: ChatSessionORM, message_count: int = 0) -> ChatSession:
@@ -885,8 +1037,17 @@ def _provenance_guardrail(
     reflection: str,
     cv: str,
     answers: dict[str, str],
+    trust_ownership: bool = False,
 ) -> dict[str, bool]:
-    """Run the deterministic P0 fact guard against outcome plus structured answers."""
+    """Run the deterministic P0 fact guard against outcome plus structured answers.
+
+    2026-11-29: ``trust_ownership`` 区分「谁写的 CV」。
+    - LLM 生成（polish_cv）: 严格拦 —— 模型不许把"参与"升级成"主导"。
+    - 用户手写/用户确认（编辑成就、认领候选、完成弹窗确认）: 只拦无来源的数字与实体，
+      ownership 视为用户主张（人是主公：不替用户审查自己的简历）。
+    否则最自然的动作——把「把 X 迁移了」改成简历口吻「主导 X 迁移」——会让一份已 ready 的
+    成就立刻降级 needs_data，而且没有任何恢复路径（2026-11-28 真库副本实测复现）。
+    """
     answer_evidence = "\n".join(answer.strip() for answer in answers.values() if answer.strip())
     combined_evidence = "\n".join(part for part in [outcome.strip(), answer_evidence] if part)
     # 2026-08-23 v0.3 草稿降摩擦: outcome + answers 都空 = 用户选了"暂存",
@@ -917,7 +1078,8 @@ def _provenance_guardrail(
     return {
         "has_unsupported_number": checks.has_unsupported_number,
         "has_unsupported_entity": checks.has_unsupported_entity,
-        "ownership_violation": checks.ownership_violation,
+        # 用户手写的 CV 视为用户主张，不再因为"原文没写主导"而拦成无来源事实
+        "ownership_violation": False if trust_ownership else checks.ownership_violation,
     }
 
 
@@ -939,7 +1101,7 @@ def derive_achievement_readiness(
 
     # 2026-08-23: outcome 完全为空 = 用户选了"先存草稿稍后再补"。
     # 强制走 PENDING (不是 needs_data) — needs_data 是"已写 cv 但还差数据"的中间态,
-    # outcome 都空就谈不上"已写", 走 PENDING 更准确, 也跟宪法 §2.4
+    # outcome 都空就谈不上"已写", 走 PENDING 更准确, 也不替用户编造数据
     # "完成即沉淀 — 复盘可以省略, 价值陈述不能省略" 的边界对齐: 用户明确选
     # 暂存, 系统尊重, 但 achievement 不会进报告/CV, 直到用户在成就库补全 outcome+cv。
     if not outcome.strip():
@@ -976,6 +1138,9 @@ async def complete_task(
     follow_up_answers: Optional[dict[str, str]] = None,
     distillation_trace_id: Optional[str] = None,
     confirmed_cv: bool = False,
+    source: str = "task_completion",
+    occurred_on: Optional[date] = None,
+    evidence: Optional[dict] = None,
 ) -> Optional[Achievement]:
     """完成任务并沉淀为成就。
 
@@ -1020,7 +1185,13 @@ async def complete_task(
             final_cv_confirmed=confirmed_cv,
             cv_regenerated_after_answers=not questions,
             provenance=_provenance_guardrail(
-                task_title=task.title, outcome=outcome, reflection=reflection, cv=cv, answers=answers,
+                task_title=task.title,
+                outcome=outcome,
+                reflection=reflection,
+                cv=cv,
+                answers=answers,
+                # 用户已确认过的 CV = 用户主张，只拦无来源数字/实体
+                trust_ownership=confirmed_cv,
             ),
         )
         # 写 achievement (append, 多次完成同 task 多次 append)
@@ -1039,6 +1210,11 @@ async def complete_task(
             follow_up_questions_json=json.dumps(questions, ensure_ascii=False),
             follow_up_answers_json=json.dumps(answers, ensure_ascii=False),
             distillation_trace_id=distillation_trace_id,
+            source=source or "task_completion",
+            occurred_on=occurred_on or task.completed_at or date.today(),
+            evidence_json=json.dumps(evidence or {}, ensure_ascii=False),
+            # 用户确认了这一版 CV → 落库时间戳，后面 needs_data 才有机会被重新评估
+            cv_confirmed_at=datetime.now() if confirmed_cv else None,
         )
         session.add(achievement)
         if distillation_trace_id and readiness.status == CVStatus.PENDING:
@@ -1080,7 +1256,12 @@ async def update_achievement_cv(aid: str, data: AchievementUpdate) -> Optional[A
             a.cv = data.cv
             questions = json.loads(a.follow_up_questions_json or "[]")
             answers = json.loads(a.follow_up_answers_json or "{}")
-            was_ready = a.cv_status == CVStatus.READY.value
+            edited_by_user = a.cv.strip() != original_cv.strip()
+            if edited_by_user:
+                # 2026-11-29: 用户亲手改了最终文本 = 他确认了这版 CV。
+                # 之前这里用 was_ready 当 confirmed，导致 needs_data 永远升不上去，
+                # 而 ready 的行反而会被"写得更像简历"降级。
+                a.cv_confirmed_at = datetime.now()
             decision = derive_achievement_readiness(
                 task_title=a.title,
                 outcome=a.outcome,
@@ -1088,14 +1269,15 @@ async def update_achievement_cv(aid: str, data: AchievementUpdate) -> Optional[A
                 requested_status=CVStatus(a.cv_status),
                 follow_up_questions=questions,
                 follow_up_answers=answers,
-                final_cv_confirmed=was_ready,
-                cv_regenerated_after_answers=a.cv.strip() != original_cv.strip(),
+                final_cv_confirmed=a.cv_confirmed_at is not None,
+                cv_regenerated_after_answers=edited_by_user,
                 provenance=_provenance_guardrail(
                     task_title=a.title,
                     outcome=a.outcome,
                     reflection=a.reflection,
                     cv=a.cv,
                     answers=answers,
+                    trust_ownership=True,
                 ),
             )
             a.cv_status = decision.status.value
@@ -1115,7 +1297,9 @@ async def answer_follow_ups(aid: str, answers: dict) -> Optional[Achievement]:
 
     流程:
     1. 写 follow_up_answers 到 achievement
-    2. cv_status 自动升级 ready (用户主动补全了 = 数据够用)
+    2. 清空 cv_confirmed_at —— 补充了证据但 CV 还没吸收，需要重新确认
+       （2026-11-29 修正：旧注释写"自动升级 ready"，但实现强制 needs_data，
+       两者矛盾；现在明确语义：补答案是"输入"，不是"确认"。）
 
     返回更新后的 Achievement。
     """
@@ -1132,6 +1316,7 @@ async def answer_follow_ups(aid: str, answers: dict) -> Optional[Achievement]:
             if isinstance(value, str) and value.strip()
         })
         a.follow_up_answers_json = json.dumps(existing, ensure_ascii=False)
+        a.cv_confirmed_at = None  # 证据变了，旧确认作废，等用户在成就库点「确认 CV」
         questions = json.loads(a.follow_up_questions_json or "[]")
         decision = derive_achievement_readiness(
             task_title=a.title,
@@ -1148,6 +1333,7 @@ async def answer_follow_ups(aid: str, answers: dict) -> Optional[Achievement]:
                 reflection=a.reflection,
                 cv=a.cv,
                 answers=existing,
+                trust_ownership=True,
             ),
         )
         if a.cv_status != CVStatus.PENDING.value:
@@ -1178,6 +1364,7 @@ async def resolve_achievement(
         })
         questions = json.loads(achievement.follow_up_questions_json or "[]")
         previous_cv = achievement.cv
+        achievement.cv_confirmed_at = datetime.now()
         decision = derive_achievement_readiness(
             task_title=achievement.title,
             outcome=achievement.outcome,
@@ -1193,6 +1380,7 @@ async def resolve_achievement(
                 reflection=achievement.reflection,
                 cv=cv,
                 answers=existing_answers,
+                trust_ownership=True,
             ),
         )
         achievement.follow_up_answers_json = json.dumps(existing_answers, ensure_ascii=False)
@@ -1213,6 +1401,215 @@ async def resolve_achievement(
             )
         await session.flush()
         return _achievement_to_pydantic(achievement, unmet_reasons=decision.unmet_reasons)
+
+
+# ===== CRUD: Achievement Candidates (2026-11-29 立) =====
+#
+# 候选池与成就库物理隔离：候选永不自动入库、不进周报/CV。
+# 认领(accept) = 用户确认，是唯一能生成成就的路径。
+
+
+def _candidate_to_pydantic(c: AchievementCandidateORM) -> AchievementCandidate:
+    return AchievementCandidate(
+        id=c.id,
+        created_at=c.created_at,
+        source=c.source,
+        title=c.title,
+        outcome=c.outcome,
+        cv=c.cv,
+        project_hint=c.project_hint,
+        occurred_on=c.occurred_on,
+        evidence=json.loads(c.evidence_json or "{}"),
+        status=c.status,
+        accepted_achievement_id=c.accepted_achievement_id,
+    )
+
+
+async def capture_candidate(payload: CandidateCreate) -> AchievementCandidate:
+    """把一条"可能值得沉淀"的东西放进候选池。
+
+    来源可以是 agent(MCP)、周报导入、或用户手写。**不会**创建任务/项目/成就 ——
+    这一步只登记，等用户认领。
+    """
+    async with get_session() as session:
+        candidate = AchievementCandidateORM(
+            id=_new_id("cand"),
+            source=payload.source or "manual",
+            title=payload.title.strip(),
+            outcome=(payload.outcome or "").strip(),
+            cv=(payload.cv or "").strip(),
+            project_hint=(payload.project_hint or "").strip() or None,
+            occurred_on=payload.occurred_on,
+            evidence_json=json.dumps(payload.evidence or {}, ensure_ascii=False),
+            status=CANDIDATE_STATUS_PENDING,
+        )
+        session.add(candidate)
+        await session.flush()
+        return _candidate_to_pydantic(candidate)
+
+
+async def list_candidates(status: Optional[str] = None, limit: int = 200) -> list[AchievementCandidate]:
+    async with get_session() as session:
+        stmt = select(AchievementCandidateORM).order_by(AchievementCandidateORM.created_at.desc()).limit(limit)
+        if status:
+            stmt = stmt.where(AchievementCandidateORM.status == status)
+        result = await session.execute(stmt)
+        return [_candidate_to_pydantic(c) for c in result.scalars()]
+
+
+async def _resolve_project_for_candidate(session, hint: Optional[str]):
+    """按项目名匹配已有项目；匹配不上就留空，**不自动建项目**（不制造幽灵项目）。"""
+    if not hint:
+        return None, (hint or "未归类")
+    result = await session.execute(select(ProjectORM).where(ProjectORM.name == hint))
+    project = result.scalar_one_or_none()
+    if project:
+        return project.id, project.name
+    return None, hint
+
+
+async def accept_candidate(candidate_id: str, data: Optional[CandidateAccept] = None) -> Optional[Achievement]:
+    """认领候选 → 生成一条成就。认领本身即确认（用户点头了）。"""
+    data = data or CandidateAccept()
+    async with get_session() as session:
+        result = await session.execute(
+            select(AchievementCandidateORM).where(AchievementCandidateORM.id == candidate_id)
+        )
+        candidate = result.scalar_one_or_none()
+        if not candidate:
+            return None
+        if candidate.status != CANDIDATE_STATUS_PENDING:
+            raise ValueError(f"Candidate {candidate_id} 已经是 {candidate.status} 状态")
+
+        project_id, project_name = await _resolve_project_for_candidate(
+            session, data.project or candidate.project_hint
+        )
+        final_cv = (data.cv if data.cv is not None else candidate.cv).strip()
+        title = candidate.title.strip()
+        outcome = candidate.outcome.strip()
+        if not final_cv:
+            # 没单独写 CV 时用 outcome 兜底（而不是任务标题）—— 认领即确认，
+            # 用户既然点头了，就把证据原样提升成陈述；质量不够由 readiness 继续拦。
+            final_cv = outcome or f"完成「{title}」"
+        occurred_on = data.occurred_on or candidate.occurred_on or date.today()
+        readiness = derive_achievement_readiness(
+            task_title=title,
+            outcome=outcome,
+            cv=final_cv,
+            requested_status=CVStatus.READY,
+            follow_up_questions=[],
+            follow_up_answers={},
+            final_cv_confirmed=True,
+            cv_regenerated_after_answers=True,
+            provenance=_provenance_guardrail(
+                task_title=title, outcome=outcome, reflection="", cv=final_cv, answers={}, trust_ownership=True,
+            ),
+        )
+        achievement = AchievementORM(
+            id=_new_id("done"),
+            date=occurred_on,
+            task_id=None,
+            project_id=project_id,
+            project=project_name,
+            title=title,
+            outcome=outcome,
+            reflection="",
+            cv=final_cv,
+            cv_status=readiness.status.value,
+            tags_json="[]",
+            follow_up_questions_json="[]",
+            follow_up_answers_json="{}",
+            source=candidate.source or "mcp",
+            occurred_on=occurred_on,
+            evidence_json=candidate.evidence_json or "{}",
+            cv_confirmed_at=datetime.now(),
+        )
+        session.add(achievement)
+        candidate.status = CANDIDATE_STATUS_ACCEPTED
+        candidate.accepted_achievement_id = achievement.id
+        await session.flush()
+        return _achievement_to_pydantic(achievement, unmet_reasons=readiness.unmet_reasons)
+
+
+async def discard_candidate(candidate_id: str) -> bool:
+    """丢弃候选。误报必须能一键消化，否则候选池会变成新的负担。"""
+    async with get_session() as session:
+        result = await session.execute(
+            select(AchievementCandidateORM).where(AchievementCandidateORM.id == candidate_id)
+        )
+        candidate = result.scalar_one_or_none()
+        if not candidate:
+            return False
+        candidate.status = CANDIDATE_STATUS_DISCARDED
+        await session.flush()
+        return True
+
+
+async def confirm_achievement_cv(aid: str, cv: Optional[str] = None) -> Optional[Achievement]:
+    """在成就库点「确认 CV」：把当前 CV 标记为用户确认，并重新评估就绪状态。
+
+    这是 2026-11-28 体检里那个"单向门"的修复点：此前 confirmed 只能在创建时给，
+    resolve 又没有任何 UI/工具调用，导致 needs_data 的成就永远进不了周报。
+    """
+    async with get_session() as session:
+        result = await session.execute(select(AchievementORM).where(AchievementORM.id == aid))
+        a = result.scalar_one_or_none()
+        if not a:
+            return None
+        if cv is not None and cv.strip() and cv.strip() != (a.cv or "").strip():
+            a.cv = cv.strip()
+        fallback_cv = f"完成「{a.title}」"
+        if (a.cv or "").strip() == fallback_cv and (a.outcome or "").strip():
+            # 兜底句直接点「确认 CV」等于确认一句废话——这不是用户的意图。
+            # 有 outcome 就用 outcome 顶上（证据原样提升），否则就诚实地继续要 CV。
+            a.cv = a.outcome.strip()
+        a.cv_confirmed_at = datetime.now()
+        answers = json.loads(a.follow_up_answers_json or "{}")
+        questions = json.loads(a.follow_up_questions_json or "[]")
+        decision = derive_achievement_readiness(
+            task_title=a.title,
+            outcome=a.outcome or "",
+            cv=a.cv or "",
+            requested_status=CVStatus.READY,
+            follow_up_questions=questions,
+            follow_up_answers=answers,
+            final_cv_confirmed=True,
+            cv_regenerated_after_answers=True,
+            provenance=_provenance_guardrail(
+                task_title=a.title,
+                outcome=a.outcome or "",
+                reflection=a.reflection or "",
+                cv=a.cv or "",
+                answers=answers,
+                trust_ownership=True,
+            ),
+        )
+        a.cv_status = decision.status.value
+        await session.flush()
+        return _achievement_to_pydantic(a, unmet_reasons=decision.unmet_reasons)
+
+
+async def delete_achievement(aid: str) -> bool:
+    """删除一条成就（用于没有任务的成就，或用户放弃这条沉淀）。"""
+    async with get_session() as session:
+        result = await session.execute(select(AchievementORM).where(AchievementORM.id == aid))
+        achievement = result.scalar_one_or_none()
+        if not achievement:
+            return False
+        # 如果它来自候选，把候选标记为丢弃，避免重复浮现
+        if achievement.task_id is None:
+            cand_result = await session.execute(
+                select(AchievementCandidateORM).where(
+                    AchievementCandidateORM.accepted_achievement_id == aid
+                )
+            )
+            candidate = cand_result.scalar_one_or_none()
+            if candidate:
+                candidate.status = CANDIDATE_STATUS_DISCARDED
+                candidate.accepted_achievement_id = None
+        await session.delete(achievement)
+        await session.flush()
+        return True
 
 
 async def list_achievements(

@@ -9,6 +9,12 @@ from pydantic import BaseModel
 
 from app.core import storage
 
+# 「下周计划」不是 backlog 倾倒：默认只列最该做的 5 项。
+# 2026-11-29: 之前把全部未完成任务倒进周报（真机实测 14 条，含 4 条逾期），
+# 用户拿到手第一件事就是删，直接违背"5 分钟出一份可用周报"的承诺。
+PLAN_LIMIT = 5
+_PRIORITY_ORDER = {"P0": 0, "P1": 1, "P2": 2, "P3": 3}
+
 
 class OutputType(str, Enum):
     WEEKLY = "weekly"
@@ -58,11 +64,22 @@ async def compose_output(request: ComposeOutputRequest) -> ComposeOutputResponse
     tasks = await storage.list_tasks(include_completed=False)
     blocked = [task for task in tasks if task.blocked]
     open_tasks = [task for task in tasks if not task.blocked]
+    # 只保留最该做的几项：先按优先级，再按截止日（无 due 排后面）
+    open_tasks.sort(
+        key=lambda task: (
+            _PRIORITY_ORDER.get(getattr(task.priority, "value", str(task.priority)), 9),
+            task.due is None,
+            task.due or date.max,
+        )
+    )
 
     title_range = "全部时间" if request.since is None else f"{request.since} ~ {request.until or date.today()}"
     bullets = _grouped_bullets(ready_items)
     risks = [f"- {task.title}" for task in blocked] or ["- 暂无已标记的风险或阻塞。"]
-    plans = [f"- {task.title}" for task in open_tasks] or ["- 暂无未完成任务。"]
+    plan_tasks = open_tasks[:PLAN_LIMIT]
+    plans = [f"- {task.title}" for task in plan_tasks] or ["- 暂无未完成任务。"]
+    if len(open_tasks) > PLAN_LIMIT:
+        plans.append(f"- …另有 {len(open_tasks) - PLAN_LIMIT} 项未列出（看板可见，可按需补）")
 
     if request.type == OutputType.WEEKLY:
         lines = [f"## 周报（{title_range}）", "", "### 已完成", *bullets, "### 风险/阻塞", *risks, "", "### 下周计划", *plans]

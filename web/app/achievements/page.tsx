@@ -16,11 +16,14 @@ import useSWR from "swr";
 import { api, type Achievement, type CVStatus, type Project, projectEmoji } from "@/lib/api";
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   Circle,
   AlertCircle,
   Edit2,
   Undo2,
+  Trash2,
+  Loader2,
   Filter,
   ChevronDown,
   Archive,
@@ -31,6 +34,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { getVisualTone } from "@/lib/visual-system";
 import { DataState } from "@/components/DataState";
+import { useToast } from "@/components/Toast";
 
 type StatusFilter = "all" | "needs_data" | "pending" | "ready";
 // v0.4.1 立: 视图模式 — 按项目分组 vs 按时间倒序
@@ -221,12 +225,18 @@ export default function AchievementsPage() {
           </div>
         </div>
 
-        {/* v0.4.1 立: 按时间倒序拉平视图 (跨项目) */}
-        {viewMode === "timeline" && items && items.length > 0 && (
-          <TimelineView items={items} mutate={mutate} projectsById={projectsById} />
-        )}
-
-        {projectGroups.length === 0 ? (
+        {/* v0.4.1 立: 按时间倒序拉平视图 (跨项目)
+            2026-11-29 修: 以前时间视图下面还会继续渲染一遍项目分组（少了一个 else），
+            两种视图同时出现、内容重复。现在严格二选一。 */}
+        {viewMode === "timeline" ? (
+          items && items.length > 0 ? (
+            <TimelineView items={items} mutate={mutate} projectsById={projectsById} />
+          ) : (
+            <div className="rounded-lg border border-border bg-bg-secondary p-8 text-center text-[13px] text-fg-muted">
+              这段时间还没有沉淀的成就
+            </div>
+          )
+        ) : projectGroups.length === 0 ? (
           <div className="rounded-lg border border-border bg-bg-secondary p-8 text-center space-y-3">
             <div className="text-[28px]">🎯</div>
             <div className="text-[15px] text-fg-secondary font-medium">
@@ -353,6 +363,31 @@ function ProjectSection({
 
 // ===== Achievement Item =====
 
+/**
+ * needs_data 的原因 chip (2026-11-29 立)。
+ *
+ * 之前只显示「📊 还差数据」——用户知道状态却不知道差什么, 只能猜。
+ * 后端现在会把真实原因算出来 (缺少结果描述 / CV 尚未确认 / 存在无来源事实 ...),
+ * 这里直接用 warning 色 chip 展示, 让用户知道下一步补哪。
+ */
+function UnmetReasons({ reasons }: { reasons: string[] }) {
+  if (!reasons || reasons.length === 0) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-1 mt-1.5">
+      <span className="text-[10px] text-warning/80">还差：</span>
+      {reasons.map((reason) => (
+        <span
+          key={reason}
+          className="text-[10px] px-1.5 py-0.5 rounded border border-warning/30 bg-warning/5 text-warning"
+          title={reason}
+        >
+          {reason}
+        </span>
+      ))}
+    </div>
+  );
+}
+
 function AchievementItem({
   a,
   onMutate,
@@ -363,8 +398,12 @@ function AchievementItem({
   // 2026-08-11: 项目级 emoji (null = 用 hash 兜底), 跟主看板一致
   emoji: string | null;
 }) {
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [editCv, setEditCv] = useState("");
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const unmetReasons = a.unmet_reasons || [];
 
   const startEdit = () => {
     setEditCv(a.cv);
@@ -379,6 +418,51 @@ function AchievementItem({
     if (!confirm("撤销这个成就？任务会恢复到进行中状态。")) return;
     await api.undoAchievement(a.id);
     onMutate();
+  };
+
+  /**
+   * 确认 CV (2026-11-29 立): needs_data → ready 的唯一 UI 通道。
+   * 为什么需要按钮而不是自动确认: 确认 = 用户对"这句话就是我愿意放进简历的"负责,
+   * 自动确认等于把 AI 生成的内容当用户主张, 破坏 provenance 边界。
+   */
+  const confirmCv = async () => {
+    if (confirming) return;
+    setConfirming(true);
+    try {
+      const updated = await api.confirmAchievement(a.id);
+      onMutate();
+      if (updated.cv_status === "needs_data" && (updated.unmet_reasons || []).length > 0) {
+        toast.warning(`CV 已确认，但还差：${updated.unmet_reasons.join("、")}`);
+      } else if (updated.cv_status === "needs_data") {
+        toast.warning("CV 已确认，但这条成就仍需要补充数据后才能进入周报/CV");
+      } else {
+        toast.success("CV 已确认，这条成就可用于周报/CV");
+      }
+    } catch (e) {
+      toast.warning(`确认失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  /**
+   * 删除没有关联任务的成就 (2026-11-29 立)。
+   * 历史回填 / 候选认领出来的成就 task_id 为 null, 没有"撤销回任务"的语义,
+   * 所以按钮换成删除; 有任务的成就仍走 undo (恢复任务), 不用删除。
+   */
+  const remove = async () => {
+    if (deleting) return;
+    if (!confirm(`删除成就「${a.title}」？这条成就没有关联任务，删除后不可恢复。`)) return;
+    setDeleting(true);
+    try {
+      await api.deleteAchievement(a.id);
+      onMutate();
+      toast.success("已删除");
+    } catch (e) {
+      toast.warning(`删除失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
@@ -445,6 +529,29 @@ function AchievementItem({
               )}
             </>
           )}
+
+          {/* needs_data 的"差什么" + 确认 CV 通道 (2026-11-29 立) */}
+          {a.cv_status === "needs_data" && (
+            <>
+              <UnmetReasons reasons={unmetReasons} />
+              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+                <button
+                  onClick={confirmCv}
+                  disabled={confirming}
+                  className="text-[10.5px] px-2 py-0.5 rounded border border-warning/30 bg-warning/5 text-warning hover:bg-warning/10 transition disabled:opacity-40 flex items-center gap-1"
+                  title="确认当前 CV 就是我认可的版本 — 这是 needs_data 进入正式输出的唯一通道"
+                >
+                  {confirming ? (
+                    <Loader2 size={10} className="animate-spin" />
+                  ) : (
+                    <Check size={10} />
+                  )}
+                  {confirming ? "确认中…" : "确认 CV"}
+                </button>
+                <span className="text-[10px] text-fg-muted">确认后即可进入周报 / CV</span>
+              </div>
+            </>
+          )}
         </div>
         {!editing && (
           <div className="flex items-center gap-1 flex-shrink-0">
@@ -455,13 +562,25 @@ function AchievementItem({
             >
               <Edit2 size={13} />
             </button>
-            <button
-              onClick={undo}
-              className="p-1.5 text-fg-muted hover:text-danger transition"
-              title="撤销"
-            >
-              <Undo2 size={13} />
-            </button>
+            {a.task_id === null ? (
+              // 没有关联任务的成就没有"撤销回任务"语义 → 删除
+              <button
+                onClick={remove}
+                disabled={deleting}
+                className="p-1.5 text-fg-muted hover:text-danger transition disabled:opacity-40"
+                title="删除（没有关联任务，无法撤销）"
+              >
+                {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+              </button>
+            ) : (
+              <button
+                onClick={undo}
+                className="p-1.5 text-fg-muted hover:text-danger transition"
+                title="撤销"
+              >
+                <Undo2 size={13} />
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -513,9 +632,14 @@ function AchievementCard({
   emoji: string | null;
 }) {
   // inline edit cv 状态
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
   const [cvText, setCvText] = useState(a.cv);
   const [saving, setSaving] = useState(false);
+  // 2026-11-29 立: needs_data 确认 CV / 无任务成就删除
+  const [confirming, setConfirming] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const unmetReasons = a.unmet_reasons || [];
 
   useEffect(() => {
     setCvText(a.cv);
@@ -552,6 +676,43 @@ function AchievementCard({
       mutate();
     } catch (e) {
       alert(`撤销失败: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+
+  // 2026-11-29 立: needs_data → ready 的用户确认通道 (跟按项目视图同一逻辑)
+  const confirmCv = async () => {
+    if (confirming) return;
+    setConfirming(true);
+    try {
+      const updated = await api.confirmAchievement(a.id);
+      mutate();
+      if (updated.cv_status === "needs_data" && (updated.unmet_reasons || []).length > 0) {
+        toast.warning(`CV 已确认，但还差：${updated.unmet_reasons.join("、")}`);
+      } else if (updated.cv_status === "needs_data") {
+        toast.warning("CV 已确认，但这条成就仍需要补充数据后才能进入周报/CV");
+      } else {
+        toast.success("CV 已确认，这条成就可用于周报/CV");
+      }
+    } catch (e) {
+      toast.warning(`确认失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setConfirming(false);
+    }
+  };
+
+  // 2026-11-29 立: 无关联任务的成就 (task_id=null) 没有"撤销回任务"路径 → 删除
+  const remove = async () => {
+    if (deleting) return;
+    if (!confirm(`删除成就「${a.title}」？这条成就没有关联任务，删除后不可恢复。`)) return;
+    setDeleting(true);
+    try {
+      await api.deleteAchievement(a.id);
+      mutate();
+      toast.success("已删除");
+    } catch (e) {
+      toast.warning(`删除失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -623,14 +784,41 @@ function AchievementCard({
             >
               <Edit2 size={12} />
             </button>
-            <button
-              onClick={undo}
-              className="p-1 text-fg-muted hover:text-danger transition"
-              title="撤销沉淀"
-            >
-              <Undo2 size={12} />
-            </button>
+            {a.task_id === null ? (
+              <button
+                onClick={remove}
+                disabled={deleting}
+                className="p-1 text-fg-muted hover:text-danger transition disabled:opacity-40"
+                title="删除（没有关联任务，无法撤销）"
+              >
+                {deleting ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+              </button>
+            ) : (
+              <button
+                onClick={undo}
+                className="p-1 text-fg-muted hover:text-danger transition"
+                title="撤销沉淀"
+              >
+                <Undo2 size={12} />
+              </button>
+            )}
           </div>
+        </div>
+      )}
+
+      {/* needs_data 的"差什么" + 确认 CV 通道 (2026-11-29 立) */}
+      {a.cv_status === "needs_data" && (
+        <div className="mt-1.5">
+          <UnmetReasons reasons={unmetReasons} />
+          <button
+            onClick={confirmCv}
+            disabled={confirming}
+            className="mt-1 text-[10.5px] px-2 py-0.5 rounded border border-warning/30 bg-warning/5 text-warning hover:bg-warning/10 transition disabled:opacity-40 flex items-center gap-1"
+            title="确认当前 CV 就是我认可的版本 — 这是 needs_data 进入正式输出的唯一通道"
+          >
+            {confirming ? <Loader2 size={10} className="animate-spin" /> : <Check size={10} />}
+            {confirming ? "确认中…" : "确认 CV"}
+          </button>
         </div>
       )}
     </div>

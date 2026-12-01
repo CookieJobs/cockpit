@@ -219,6 +219,60 @@ async def tool_complete_task(
     return a.model_dump(mode="json")
 
 
+async def tool_capture_candidate(
+    title: str,
+    outcome: str = "",
+    cv: str = "",
+    project_hint: str | None = None,
+    occurred_on: str | None = None,
+    evidence: dict | None = None,
+) -> dict:
+    """把「用户做过、但可能没有任务」的事放进候选池（2026-11-29 立）。
+
+    为什么不直接用 complete_task：complete_task 必须挂在一个任务上。用户随口说
+    "我上半年主导过一个大促活动页"时，强行建任务会污染看板（真库实测过）。
+    候选池允许没有任务的沉淀，等用户认领时才进入成就库。
+    """
+    from app.core.models import CandidateCreate
+
+    try:
+        candidate = await storage.capture_candidate(
+            CandidateCreate(
+                title=title,
+                outcome=outcome,
+                cv=cv,
+                project_hint=project_hint,
+                occurred_on=occurred_on or None,
+                evidence=evidence or {"type": "chat"},
+                source="recall" if occurred_on else "manual",
+            )
+        )
+    except Exception as error:  # pragma: no cover - 入参错误时给模型可读反馈
+        return {"error": f"capture_candidate 失败: {error}"}
+    return {
+        "candidate": candidate.model_dump(mode="json"),
+        "next_step": "候选已登记，告诉用户去『候选池』认领后才会进入成就库/周报",
+    }
+
+
+async def tool_list_candidates(status: str = "pending") -> dict:
+    items = await storage.list_candidates(status=status or None, limit=50)
+    return {"items": [item.model_dump(mode="json") for item in items], "total": len(items)}
+
+
+async def tool_accept_candidate(id: str) -> dict:
+    """用户明确确认后，把候选转成成就。"""
+    from app.core.models import CandidateAccept
+
+    try:
+        achievement = await storage.accept_candidate(id, CandidateAccept())
+    except ValueError as error:
+        return {"error": str(error)}
+    if achievement is None:
+        return {"error": f"Candidate {id} not found"}
+    return achievement.model_dump(mode="json")
+
+
 async def tool_undo_completion(id: str) -> dict:
     """撤销成就（恢复 task）。"""
     t = await storage.undo_completion(id)
@@ -479,6 +533,46 @@ TOOLS: list[dict[str, Any]] = [
         "description": "自动生成本周周报 markdown（按项目分组）。",
         "input_schema": {"type": "object", "properties": {}, "required": []},
     },
+    {
+        "name": "capture_candidate",
+        "description": (
+            "把用户做过的事放进『候选池』——用于没有对应任务的历史工作、或用户提供证据材料的场景。"
+            "候选不会进入成就库/周报，必须等用户认领。"
+            "用户说『我去年做过 X』『记一下这件事』『这是我这周干的』时用这个，不要为了记一条去建任务。"
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "title": {"type": "string", "description": "30 字内的中文短语，说明做了什么"},
+                "outcome": {"type": "string", "description": "结果描述，只能写用户说过的事实，不编造数字"},
+                "cv": {"type": "string", "description": "可选：1 句简历级陈述（动词开头 ≤80 字）"},
+                "project_hint": {"type": "string", "description": "可选：项目/业务名"},
+                "occurred_on": {"type": "string", "description": "可选：事情发生日期 YYYY-MM-DD"},
+                "evidence": {"type": "object", "description": "可选：来源证据"},
+            },
+            "required": ["title", "outcome"],
+        },
+    },
+    {
+        "name": "list_candidates",
+        "description": "列出候选池（默认待认领）。用户问『有什么等着我确认』时用。",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "status": {"type": "string", "enum": ["pending", "accepted", "discarded"]},
+            },
+            "required": [],
+        },
+    },
+    {
+        "name": "accept_candidate",
+        "description": "把候选认领成成就。**只有用户明确说『这条算 / 记下 / 确认』之后才调用。**",
+        "input_schema": {
+            "type": "object",
+            "properties": {"id": {"type": "string", "description": "候选 ID"}},
+            "required": ["id"],
+        },
+    },
 ]
 
 
@@ -498,6 +592,9 @@ TOOL_HANDLERS: dict[str, Callable[..., Awaitable[Any]]] = {
     "update_achievement": tool_update_achievement,
     "query_snapshot": tool_query_snapshot,
     "generate_weekly_report": tool_generate_weekly_report,
+    "capture_candidate": tool_capture_candidate,
+    "list_candidates": tool_list_candidates,
+    "accept_candidate": tool_accept_candidate,
 }
 
 

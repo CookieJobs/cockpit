@@ -136,7 +136,7 @@ async def test_api_complete_task_defers_ready_until_follow_ups_are_answered(clie
 # 背景: 用户报"完成任务时被弹窗卡住", 实际上后端三态 (pending/needs_data/ready)
 # 已支持"延后填"。本次 UX 改: outcome 改可选, outcome 完全空 → 后端强制
 # cv_status=pending (不走到 needs_data, 因为 outcome 空谈不上"已写 cv 差数据")。
-# 这条不动宪法 §2.4, 是 v0.3 沉淀智能化的体验落地。
+# 这条不动"不编造数据"这条不变量, 是 v0.3 沉淀智能化的体验落地。
 #
 # 锁住 3 件事:
 # 1. 空 outcome + 用户选 ready → 后端强制 pending (前端没法绕过质量门)
@@ -150,7 +150,7 @@ async def test_api_complete_task_defers_ready_until_follow_ups_are_answered(clie
 async def test_api_complete_task_empty_outcome_forces_pending(client: TestClient):
     """outcome 完全空 → 即使前端选 ready, 后端强制 cv_status=pending。
 
-    设计意图 (AI_CTO §2.4 + lesson #14): "完成即沉淀" 不能被绕过, 但
+    设计意图 (不编造数据 + lesson #14): "完成即沉淀" 不能被绕过, 但
     用户当下如果只想"打勾"不该被强制卡。outcome 空 = 用户选了"暂存",
     系统尊重, 但 achievement 不会进报告/CV 直到补全。
     """

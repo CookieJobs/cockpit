@@ -69,6 +69,33 @@ async def resolve_achievement(aid: str, data: ResolveAchievementRequest):
     return achievement.model_dump(mode="json")
 
 
+class ConfirmAchievementRequest(BaseModel):
+    """确认成就的最终 CV（可顺带改文字）。"""
+    cv: Optional[str] = Field(default=None, max_length=2000)
+
+
+@router.post("/{aid}/confirm")
+async def confirm_achievement(aid: str, data: Optional[ConfirmAchievementRequest] = None):
+    """用户确认「这条成就的 CV 就是这个版本」。
+
+    2026-11-29 补：此前 confirmed 只在创建时能给，resolve 又没有任何 UI 调用，
+    导致 needs_data 的成就永远进不了周报（体检报告 §3.1）。
+    """
+    achievement = await storage.confirm_achievement_cv(aid, data.cv if data else None)
+    if not achievement:
+        raise HTTPException(404, "Achievement not found")
+    return achievement.model_dump(mode="json")
+
+
+@router.delete("/{aid}")
+async def delete_achievement(aid: str):
+    """删除成就（用于没有任务的成就 / 认领错的候选）。"""
+    ok = await storage.delete_achievement(aid)
+    if not ok:
+        raise HTTPException(404, "Achievement not found")
+    return {"ok": True}
+
+
 @router.post("/{aid}/undo")
 async def undo_achievement(aid: str):
     """撤销完成（恢复 task，删除 achievement）。"""

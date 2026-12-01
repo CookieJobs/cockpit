@@ -61,3 +61,28 @@ async def test_each_template_is_deterministic_ready_only_and_has_minimum_structu
     result = await compose_output(ComposeOutputRequest(type=kind, since=date(2026, 8, 1), until=date(2026, 8, 31)))
     assert all(section in result.markdown for section in sections)
     assert "NEEDS_DATA_SENTINEL" not in result.markdown
+
+
+@pytest.mark.asyncio
+async def test_weekly_plan_is_capped_not_a_backlog_dump(monkeypatch):
+    """2026-11-29: 「下周计划」只列最该做的 5 项 + 一行省略提示。
+
+    体检时真机上把 14 条未完成任务全倒进周报（含 4 条逾期），用户拿到就要删，
+    直接违背"5 分钟出一份可用周报"的承诺。
+    """
+    async def fake_ready_rows(**_kwargs):
+        return []
+
+    async def many_tasks(**_kwargs):
+        return [
+            Task(project="proj_1", title=f"任务{i}", priority=Priority.P2, status=TaskStatus.NOT_STARTED)
+            for i in range(12)
+        ]
+
+    monkeypatch.setattr(storage, "list_output_ready_achievements", fake_ready_rows)
+    monkeypatch.setattr(storage, "list_tasks", many_tasks)
+    result = await compose_output(ComposeOutputRequest(type=OutputType.WEEKLY))
+    plan_section = result.markdown.split("### 下周计划", 1)[1]
+    bullets = [line for line in plan_section.splitlines() if line.startswith("- ")]
+    assert len(bullets) == 6  # 5 条任务 + 1 条省略提示
+    assert any("另有 7 项未列出" in line for line in bullets)

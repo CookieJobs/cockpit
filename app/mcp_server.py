@@ -55,6 +55,9 @@ from mcp.types import (
 
 from app.core import storage
 from app.core.models import (
+    CANDIDATE_STATUS_PENDING,
+    CandidateAccept,
+    CandidateCreate,
     ProjectCreate,
     TaskCreate,
     TaskStatus,
@@ -154,6 +157,124 @@ async def _handle_list_tools(ctx=None, params=None):
                 "required": [],
             },
         ),
+        Tool(
+            name="capture_candidate",
+            description=(
+                "把一条「可能值得沉淀的工作成果」放进 cockpit 候选池。**不会**创建任务/项目/成就。\n"
+                "用法: 用户让你读某个文件/目录/周报，或说「把这件事记到 cockpit」时调用。\n"
+                "必传 title + outcome(证据支撑的描述)；evidence 里带上来源（文件路径/会话/周报名），方便用户核对。\n"
+                "记完后告诉用户「已放入候选，去 cockpit 认领」，不要声称已经入库。"
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "title": {"type": "string", "description": "30 字内的中文短语，说明做了什么"},
+                    "outcome": {"type": "string", "description": "证据支撑的结果描述（保留原文里的数字/专名，不要编造）"},
+                    "cv": {"type": "string", "description": "可选：1 句简历级陈述（动词开头，≤80 字）"},
+                    "project_hint": {"type": "string", "description": "可选：项目/业务名"},
+                    "occurred_on": {"type": "string", "description": "可选：工作发生日期 YYYY-MM-DD"},
+                    "evidence": {
+                        "type": "object",
+                        "description": "证据，如 {\"type\":\"file\",\"path\":\"/abs/path.md\"} 或 {\"type\":\"weekly_report\",\"label\":\"11月第4周\"}",
+                    },
+                },
+                "required": ["title", "outcome"],
+            },
+        ),
+        Tool(
+            name="capture_candidates_batch",
+            description="一次提交多条候选（读一个目录/一份周报后批量登记）。items 结构同上。",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "title": {"type": "string"},
+                                "outcome": {"type": "string"},
+                                "cv": {"type": "string"},
+                                "project_hint": {"type": "string"},
+                                "occurred_on": {"type": "string"},
+                            },
+                            "required": ["title", "outcome"],
+                        },
+                    },
+                    "evidence": {"type": "object"},
+                },
+                "required": ["items"],
+            },
+        ),
+        Tool(
+            name="list_candidates",
+            description="列出候选池（默认 pending）。认领前用户需要先看到这些。",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "enum": ["pending", "accepted", "discarded"],
+                        "description": "默认 pending",
+                    }
+                },
+                "required": [],
+            },
+        ),
+        Tool(
+            name="accept_candidate",
+            description=(
+                "认领候选 → 生成成就。**只有在用户明确说「记下/确认/可以」之后才调用**，"
+                "不要替你用户做决定。"
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "candidate_id": {"type": "string"},
+                    "cv": {"type": "string", "description": "可选：覆盖候选 CV"},
+                },
+                "required": ["candidate_id"],
+            },
+        ),
+        Tool(
+            name="discard_candidate",
+            description="丢弃候选（用户说「这条不算」时调用）。",
+            inputSchema={
+                "type": "object",
+                "properties": {"candidate_id": {"type": "string"}},
+                "required": ["candidate_id"],
+            },
+        ),
+        Tool(
+            name="confirm_achievement",
+            description=(
+                "确认一条已存在的成就的最终 CV（needs_data → ready 的唯一通道）。"
+                "只在用户明确确认后调用。"
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "achievement_id": {"type": "string"},
+                    "cv": {"type": "string", "description": "可选：用户最终认可的 CV 文本"},
+                },
+                "required": ["achievement_id"],
+            },
+        ),
+        Tool(
+            name="import_weekly_report",
+            description=(
+                "把用户的一份周报（纯文本）拆成候选成就。"
+                "用法: 用户给你周报文件路径时，先用你的文件读取能力读出文本，再把这个文本传进来。"
+            ),
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "text": {"type": "string", "description": "周报原文（纯文本）"},
+                    "label": {"type": "string", "description": "来源标签，如「11月第4周」"},
+                },
+                "required": ["text"],
+            },
+        ),
     ])
 
 
@@ -190,6 +311,20 @@ async def _handle_call_tool(ctx=None, params=None):
                 since=arguments.get("since"),
                 project=arguments.get("project"),
             )
+        elif name == "capture_candidate":
+            result = await _capture_candidate(arguments)
+        elif name == "capture_candidates_batch":
+            result = await _capture_candidates_batch(arguments)
+        elif name == "list_candidates":
+            result = await _list_candidates(arguments.get("status") or CANDIDATE_STATUS_PENDING)
+        elif name == "accept_candidate":
+            result = await _accept_candidate(arguments)
+        elif name == "discard_candidate":
+            result = await _discard_candidate(arguments["candidate_id"])
+        elif name == "confirm_achievement":
+            result = await _confirm_achievement(arguments)
+        elif name == "import_weekly_report":
+            result = await _import_weekly_report(arguments)
         else:
             return CallToolResult(
                 content=[TextContent(type="text", text=json.dumps({"error": f"Unknown tool: {name}"}))],
@@ -354,6 +489,117 @@ async def _list_achievements(
         }
         for a in items
     ]
+
+
+# ============================================================================
+# 候选池 / 确认 / 周报 工具实现 (2026-11-29)
+# ============================================================================
+
+
+def _build_candidate(arguments: dict, *, default_evidence: Optional[dict] = None) -> CandidateCreate:
+    evidence = arguments.get("evidence") or default_evidence or {}
+    if not isinstance(evidence, dict):
+        evidence = {"note": str(evidence)}
+    evidence.setdefault("type", "mcp")
+    return CandidateCreate(
+        title=str(arguments["title"]).strip()[:500],
+        outcome=str(arguments.get("outcome") or "").strip()[:4000],
+        cv=str(arguments.get("cv") or "").strip()[:2000],
+        project_hint=(str(arguments.get("project_hint")).strip() or None) if arguments.get("project_hint") else None,
+        occurred_on=arguments.get("occurred_on") or None,
+        evidence=evidence,
+        source=str(arguments.get("source") or "mcp")[:32],
+    )
+
+
+async def _capture_candidate(arguments: dict) -> dict:
+    candidate = await storage.capture_candidate(_build_candidate(arguments))
+    return {
+        "ok": True,
+        "candidate": candidate.model_dump(mode="json"),
+        "next_step": "候选已登记，等用户认领后才会进入成就库/周报/CV",
+    }
+
+
+async def _capture_candidates_batch(arguments: dict) -> dict:
+    items = arguments.get("items") or []
+    shared_evidence = arguments.get("evidence") if isinstance(arguments.get("evidence"), dict) else {}
+    created: list[dict] = []
+    errors: list[dict] = []
+    for index, item in enumerate(items[:50]):
+        if not isinstance(item, dict) or not str(item.get("title") or "").strip():
+            errors.append({"index": index, "error": "missing title"})
+            continue
+        try:
+            candidate = await storage.capture_candidate(
+                _build_candidate(item, default_evidence=shared_evidence)
+            )
+        except Exception as error:  # pragma: no cover - 批量里单条失败不拖垮整批
+            errors.append({"index": index, "error": str(error)})
+            continue
+        created.append(candidate.model_dump(mode="json"))
+    return {
+        "ok": True,
+        "created_count": len(created),
+        "candidates": created,
+        "errors": errors,
+        "next_step": "候选已登记，等用户认领",
+    }
+
+
+async def _list_candidates(status: str) -> list[dict]:
+    items = await storage.list_candidates(status=status, limit=100)
+    return [item.model_dump(mode="json") for item in items]
+
+
+async def _accept_candidate(arguments: dict) -> dict:
+    candidate_id = str(arguments["candidate_id"])
+    try:
+        achievement = await storage.accept_candidate(
+            candidate_id, CandidateAccept(cv=arguments.get("cv"))
+        )
+    except ValueError as error:
+        return {"ok": False, "error": str(error)}
+    if achievement is None:
+        return {"ok": False, "error": "candidate not found"}
+    return {
+        "ok": True,
+        "achievement": achievement.model_dump(mode="json"),
+        "next_step": "已进入成就库；若 unmet_reasons 非空，需要用户补证据或改 CV",
+    }
+
+
+async def _discard_candidate(candidate_id: str) -> dict:
+    ok = await storage.discard_candidate(str(candidate_id))
+    return {"ok": ok}
+
+
+async def _confirm_achievement(arguments: dict) -> dict:
+    achievement = await storage.confirm_achievement_cv(
+        str(arguments["achievement_id"]), arguments.get("cv")
+    )
+    if achievement is None:
+        return {"ok": False, "error": "achievement not found"}
+    return {"ok": True, "achievement": achievement.model_dump(mode="json")}
+
+
+async def _import_weekly_report(arguments: dict) -> dict:
+    from app.api.imports import WeeklyImportRequest, import_weekly
+
+    response = await import_weekly(
+        WeeklyImportRequest(
+            text=str(arguments["text"]),
+            label=arguments.get("label"),
+        )
+    )
+    return {
+        "ok": True,
+        "created_count": response.created_count,
+        "items": [item.model_dump(mode="json") for item in response.items],
+        "report_markdown": response.report_markdown,
+        "warning": response.warning,
+        "next_step": "候选已登记，等用户认领",
+    }
 
 
 # ============================================================================

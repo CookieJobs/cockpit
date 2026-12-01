@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import achievements, backup, chat, chat_sessions, integrations, llm, llm_settings, outputs, projects, reminders, snapshot, tasks
+from app.api import achievements, backup, candidates, chat, chat_sessions, imports, integrations, llm, llm_settings, outputs, projects, reminders, skills, snapshot, tasks
 from app.core import storage
 from app.core.config import settings
 from app.main_static import register_static_routes
@@ -71,6 +71,9 @@ async def health():
 app.include_router(projects.router, prefix="/api/projects", tags=["projects"])
 app.include_router(tasks.router, prefix="/api/tasks", tags=["tasks"])
 app.include_router(achievements.router, prefix="/api/achievements", tags=["achievements"])
+app.include_router(candidates.router, prefix="/api/candidates", tags=["candidates"])
+app.include_router(imports.router, prefix="/api/imports", tags=["imports"])
+app.include_router(skills.router, prefix="/api/skills", tags=["skills"])
 app.include_router(snapshot.router, prefix="/api/snapshot", tags=["snapshot"])
 app.include_router(chat.router, prefix="/api/chat", tags=["chat"])
 app.include_router(chat_sessions.router, prefix="/api/chat", tags=["chat-sessions"])

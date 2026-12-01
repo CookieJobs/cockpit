@@ -109,16 +109,24 @@ def mcp_server():
 # 1. initialize + list tools
 # ============================================================================
 
-def test_mcp_server_lists_5_tools(mcp_server):
-    """v0.5a: 启动后 list tools 必含 5 个核心工具."""
+def test_mcp_server_exposes_core_and_capture_tools(mcp_server):
+    """v0.5a 的 5 个核心工具 + 2026-11-29 的候选池/确认工具都必须暴露。
+
+    候选池是「agent 当读手」的入口：没有 capture_candidate，MCP 只能改任务，
+    没法把文件/周报变成可认领的沉淀。
+    """
     proc, _ = mcp_server
     resp = _send_request(proc, "tools/list", {}, req_id=2)
     assert "result" in resp, f"tools/list failed: {resp}"
     tools = resp["result"]["tools"]
     tool_names = {t["name"] for t in tools}
-    expected = {"list_projects", "list_tasks", "add_task", "complete_task", "list_achievements"}
+    expected = {
+        "list_projects", "list_tasks", "add_task", "complete_task", "list_achievements",
+        "capture_candidate", "capture_candidates_batch", "list_candidates",
+        "accept_candidate", "discard_candidate", "confirm_achievement", "import_weekly_report",
+    }
     assert expected.issubset(tool_names), f"missing tools: {expected - tool_names}, got {tool_names}"
-    assert len(tools) == 5, f"expected exactly 5 tools, got {len(tools)}: {tool_names}"
+    assert len(tools) == len(expected), f"expected exactly {len(expected)} tools, got {len(tools)}: {tool_names}"
 
 
 def test_mcp_each_tool_has_input_schema(mcp_server):

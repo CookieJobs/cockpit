@@ -119,8 +119,9 @@ export interface Task {
 export interface Achievement {
   id: string;
   date: string;
-  task_id: string;
-  project_id: string;
+  // 2026-11-29: 可为 null — 历史回填/证据驱动的成就没有任务（不再造幽灵任务）
+  task_id: string | null;
+  project_id: string | null;
   project: string;
   title: string;
   outcome: string;
@@ -132,7 +133,45 @@ export interface Achievement {
   // 2026-08-01: 用户对每条追问的答案 {q_idx: answer_str}, 补全后 cv_status 升级 ready
   follow_up_answers: Record<string, string>;
   distillation_trace_id?: string | null;
+  // 2026-11-29: 来源 / 发生日期 / 证据 / 确认时间戳
+  source: "task_completion" | "recall" | "mcp" | "weekly_import" | "manual" | string;
+  occurred_on: string | null;
+  evidence: Record<string, unknown>;
+  cv_confirmed_at: string | null;
   unmet_reasons: string[];
+}
+
+// ===== 候选池 (2026-11-29 立) =====
+
+export type CandidateStatus = "pending" | "accepted" | "discarded";
+
+export interface Candidate {
+  id: string;
+  created_at: string;
+  source: string;
+  title: string;
+  outcome: string;
+  cv: string;
+  project_hint: string | null;
+  occurred_on: string | null;
+  evidence: Record<string, unknown>;
+  status: CandidateStatus;
+  accepted_achievement_id: string | null;
+}
+
+export interface WeeklyImportResponse {
+  used_llm: boolean;
+  items: {
+    title: string;
+    outcome: string;
+    cv: string;
+    project_hint: string;
+    occurred_on: string | null;
+  }[];
+  candidates: Candidate[];
+  created_count: number;
+  report_markdown: string;
+  warning: string | null;
 }
 
 export type OutputType = "weekly" | "monthly" | "review" | "cv";
@@ -283,6 +322,18 @@ export interface IntegrationAgent {
   // command 类型才有
   install_command?: string;
   manual_command?: string;
+}
+
+export interface IntegrationCheckResult {
+  agent_id: string;
+  config_path: string | null;
+  config_exists: boolean;
+  registered: boolean;
+  interpreter: string;
+  interpreter_ok: boolean;
+  server_ok: boolean;
+  tools: string[];
+  detail: string;
 }
 
 export interface IntegrationsResponse {
@@ -488,6 +539,77 @@ export const api = {
   undoAchievement: (id: string) =>
     request<Task>(`/api/achievements/${id}/undo`, { method: "POST" }),
 
+  // 2026-11-29 立: 确认成就最终 CV —— needs_data 进入正式输出的唯一通道
+  confirmAchievement: (id: string, cv?: string) =>
+    request<Achievement>(`/api/achievements/${id}/confirm`, {
+      method: "POST",
+      body: JSON.stringify(cv ? { cv } : {}),
+    }),
+
+  // 2026-11-29 立: 删除没有任务的成就（认领错/不要了）
+  deleteAchievement: (id: string) =>
+    request<{ ok: boolean }>(`/api/achievements/${id}`, { method: "DELETE" }),
+
+  // ===== 候选池 (2026-11-29 立) =====
+
+  listCandidates: (status?: CandidateStatus | "all") => {
+    const q = status && status !== "all" ? `?status=${status}` : "";
+    return request<Candidate[]>(`/api/candidates${q}`);
+  },
+
+  createCandidate: (data: {
+    title: string;
+    outcome?: string;
+    cv?: string;
+    project_hint?: string | null;
+    occurred_on?: string | null;
+    evidence?: Record<string, unknown>;
+    source?: string;
+  }) =>
+    request<Candidate>("/api/candidates", {
+      method: "POST",
+      body: JSON.stringify({
+        outcome: "",
+        cv: "",
+        evidence: {},
+        source: "manual",
+        ...data,
+      }),
+    }),
+
+  acceptCandidate: (id: string, data?: { cv?: string; project?: string; occurred_on?: string }) =>
+    request<Achievement>(`/api/candidates/${id}/accept`, {
+      method: "POST",
+      body: JSON.stringify(data || {}),
+    }),
+
+  discardCandidate: (id: string) =>
+    request<{ ok: boolean }>(`/api/candidates/${id}/discard`, { method: "POST" }),
+
+  bulkResolveCandidates: (data: { accept?: string[]; discard?: string[] }) =>
+    request<{
+      accepted: Achievement[];
+      discarded: string[];
+      errors: { id: string; error: string }[];
+      accepted_count: number;
+      discarded_count: number;
+    }>("/api/candidates/bulk", {
+      method: "POST",
+      body: JSON.stringify(data),
+    }),
+
+  // 2026-11-29 立: 周报导入 → 候选 + 周报草稿
+  importWeeklyReport: (data: {
+    text: string;
+    label?: string;
+    occurred_on?: string;
+    dry_run?: boolean;
+  }) =>
+    request<WeeklyImportResponse>("/api/imports/weekly", {
+      method: "POST",
+      body: JSON.stringify({ text: data.text, label: data.label, occurred_on: data.occurred_on, dry_run: data.dry_run ?? false }),
+    }),
+
   // 2026-08-01 立: 按 task_id 撤销最近一次完成 (主页"已完成 task" 折叠区用)
   undoTask: (id: string) =>
     request<Task>(`/api/tasks/${id}/undo`, { method: "POST" }),
@@ -513,6 +635,7 @@ export const api = {
   // ===== Snapshot =====
 
   getSnapshot: () => request<Snapshot>("/api/snapshot"),
+
 
   // ===== Chat =====
 
@@ -679,6 +802,29 @@ export const api = {
 
   integrationStatus: () =>
     request<IntegrationStatus>("/api/integrations/status"),
+
+  // ===== Skill 协议 (2026-11-29) =====
+  // MCP 是管道，Skill 是协议：没有协议 agent 不会主动调那些记录工具
+
+  getCockpitSkill: () =>
+    request<{
+      name: string;
+      content: string;
+      targets: { target: string; label: string; path: string; installed: boolean }[];
+    }>("/api/skills/cockpit-capture"),
+
+  installCockpitSkill: (target: string) =>
+    request<{ ok: boolean; target: string; path: string; detail: string }>("/api/skills/install", {
+      method: "POST",
+      body: JSON.stringify({ target }),
+    }),
+
+  // 2026-11-29: 真自检 —— 起一次 stdio 握手，确认工具真的暴露了
+  checkIntegration: (agentId: string) =>
+    request<IntegrationCheckResult>("/api/integrations/check", {
+      method: "POST",
+      body: JSON.stringify({ agent_id: agentId }),
+    }),
 };
 
 // ===== Utility =====

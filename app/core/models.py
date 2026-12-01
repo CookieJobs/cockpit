@@ -35,6 +35,7 @@ def _new_id(prefix: str) -> str:
 
 # 类型别名：date 字段（解决 pydantic 2.13 + Python 3.14 字段名/类型同名问题）
 DateField = Annotated[date, Field(default_factory=_today)]
+DateTimeField = Annotated[datetime, Field(default_factory=datetime.now)]
 
 
 # ===== Enums =====
@@ -291,14 +292,25 @@ class AchievementUpdate(CockpitModel):
     cv: Optional[str] = None
 
 
+CANDIDATE_STATUS_PENDING = "pending"
+CANDIDATE_STATUS_ACCEPTED = "accepted"
+CANDIDATE_STATUS_DISCARDED = "discarded"
+
+
 class Achievement(AchievementBase):
     """成就实体（append-only 记录）。"""
     id: str = Field(default_factory=lambda: _new_id("done"))
     date: DateField
-    task_id: str
-    project_id: str
+    # 2026-11-29: 可为空 — 历史回填 / 证据驱动的成就没有任务
+    task_id: Optional[str] = None
+    project_id: Optional[str] = None
     project: str = Field(..., description="项目名称快照")
     title: str = Field(..., description="任务标题快照")
+    # 2026-11-29: 来源与时间线
+    source: str = Field(default="task_completion", description="task_completion / recall / mcp / weekly_import / manual")
+    occurred_on: Optional[date] = Field(default=None, description="工作发生的日期（回填历史时使用）")
+    evidence: dict = Field(default_factory=dict, description="证据：文件路径 / 周报片段 / 会话 id")
+    cv_confirmed_at: Optional[datetime] = Field(default=None, description="用户确认最终 CV 的时间戳")
     # 2026-08-01: LLM 主动追问 (任务完成时根据任务类型生成, 用户可在 follow-up 页补全)
     # 旧 achievement 默认 [] (后端 ORM 有 default 兜底)
     follow_up_questions: List[str] = Field(default_factory=list)
@@ -307,6 +319,44 @@ class Achievement(AchievementBase):
     distillation_trace_id: Optional[str] = None
     # 由 storage readiness 边界实时推导，不作为用户可写状态持久化。
     unmet_reasons: List[str] = Field(default_factory=list)
+
+
+# ===== Achievement Candidate（2026-11-29 立）=====
+
+
+class AchievementCandidate(CockpitModel):
+    """候选池条目。永不自动入库，只有用户认领(accept)才生成成就。"""
+    id: str = Field(default_factory=lambda: _new_id("cand"))
+    created_at: DateTimeField
+    source: str = Field(default="mcp", description="mcp / weekly_import / manual / recall")
+    title: str = Field(..., min_length=1, max_length=500)
+    outcome: str = Field(default="", description="证据支撑的结果描述")
+    cv: str = Field(default="", description="候选 CV 陈述（可空，认领时可补）")
+    project_hint: Optional[str] = Field(default=None, description="项目名提示，认领时用于归组")
+    occurred_on: Optional[date] = Field(default=None, description="工作发生日期")
+    evidence: dict = Field(default_factory=dict, description="证据来源，认领时可核对")
+    status: str = Field(default=CANDIDATE_STATUS_PENDING)
+    accepted_achievement_id: Optional[str] = None
+
+
+class CandidateCreate(CockpitModel):
+    """手动/agent 提交候选的入参。"""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(..., min_length=1, max_length=500)
+    outcome: str = Field(default="", max_length=4000)
+    cv: str = Field(default="", max_length=2000)
+    project_hint: Optional[str] = Field(default=None, max_length=200)
+    occurred_on: Optional[date] = None
+    evidence: dict = Field(default_factory=dict)
+    source: str = Field(default="manual", max_length=32)
+
+
+class CandidateAccept(CockpitModel):
+    """认领候选：可选覆盖 cv / project / occurred_on。"""
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    cv: Optional[str] = Field(default=None, max_length=2000)
+    project: Optional[str] = Field(default=None, max_length=200)
+    occurred_on: Optional[date] = None
 
 
 # ===== Reorder（2026-07-30 立）=====

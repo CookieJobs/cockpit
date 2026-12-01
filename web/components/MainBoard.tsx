@@ -200,6 +200,13 @@ export function MainBoard({ refreshKey }: { refreshKey: number }) {
             >
               成就
             </Link>
+            {/* 2026-11-29 立: 候选池入口 — Agent/周报提交的候选在这里等用户认领 */}
+            <Link
+              href="/candidates"
+              className="shrink-0 text-[12px] text-fg-secondary hover:text-accent transition px-2 py-1 rounded hover:bg-glass/[0.04]"
+            >
+              候选
+            </Link>
             <Link
               href="/settings"
               className="shrink-0 text-fg-muted hover:text-fg transition p-1.5 rounded hover:bg-glass/[0.04]"
