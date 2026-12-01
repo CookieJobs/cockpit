@@ -10,17 +10,14 @@ Cockpit 是一个给互联网产品/运营/技术人员的"工作流记忆外挂
 
 ## 设计文档
 
-Cockpit 走"设计驱动"路线，所有 AI 相关决策都有最高准则 → 架构 → 契约三层落档：
+Cockpit 走"设计驱动"路线，AI 相关决策落在两层：架构定接口契约，capabilities 定发布门。
 
 | 层级 | 文件 | 性质 |
 |---|---|---|
-| 🏛️ **宪法** | [`.ai/AI_CTO.md`](./.ai/AI_CTO.md) | AI 在 Cockpit 中的角色、边界、不可妥协的原则 |
-| 🎯 **产品目标** | [`docs/GOAL.md`](./docs/GOAL.md) | "AI 工作流记忆 → 履历生成 OS"主目标、阶段路线 |
 | 🏗️ **AI 架构** | [`docs/architecture/ai-native-architecture-v1.md`](./docs/architecture/ai-native-architecture-v1.md) | AI 子系统的操作系统层 — 抽象层、接口契约、不变量 |
-| 📐 **首份 Harness** | [`docs/harness/achievement-distillation-harness-v1.md`](./docs/harness/achievement-distillation-harness-v1.md) | Achievement Distillation 能力的评估契约 |
-| 🛡️ **项目级 Harness** | [`docs/harness/capabilities-v1.yaml`](./docs/harness/capabilities-v1.yaml) | 已实现能力、宪法边界与本地 release gate 的注册表 |
+| 🛡️ **项目级 Harness** | [`docs/harness/capabilities-v1.yaml`](./docs/harness/capabilities-v1.yaml) | 已实现能力与本地 release gate 的注册表 |
 
-发布前运行：`make project-gate`。它不会把未来能力当失败，但会阻止已承诺能力的依赖缺失、测试失败或宪法边界回退。涉及 LLM provider / model / prompt 变更时，另运行 `.venv312/bin/python app/scripts/run_achievement_harness.py --suite current_baseline --semantic-judge --gate`。
+发布前运行：`make project-gate`。它不会把未来能力当失败，但会阻止已承诺能力的依赖缺失或测试失败。涉及 LLM provider / model / prompt 变更时，另运行 `.venv312/bin/python app/scripts/run_achievement_harness.py --suite current_baseline --semantic-judge --gate`。
 
 ## 核心特性
 
@@ -35,6 +32,50 @@ Cockpit 走"设计驱动"路线，所有 AI 相关决策都有最高准则 → �
 ## 当前核心闭环
 
 完成任务会保留原任务并写入 append-only 成就资产。成就有 `pending`、`needs_data`、`ready` 三态；只有 `ready` 会进入 `/report` 的周报、月度总结、述职和 CV 正式输出。没有配置 LLM 也可本地生成这些输出。
+
+### 候选池：Agent 当读手，你只负责点头（2026-11-29 立）
+
+工作痕迹会蒸发（离职后失去云文档、IM 翻不出来、临时笔记会被忘）。所以 cockpit 不再只等你主动说：
+
+1. 在 **Codex / Claude Code** 里说一句「读一下这个目录，记到 cockpit」，agent 通过 MCP 把成果放进**候选池**；
+2. 或者把公司周报（钉钉/飞书导出）粘贴进「候选池 → 粘贴周报」，一次拆成多条候选；
+3. 你在 `/candidates` 里**认领**（或丢弃）——认领后才进入成就库，才会出现在周报/CV。
+
+候选池与成就库**物理隔离**：候选永不自动入库、永不进任何正式输出。
+
+接入方式：`/integrations` → Skill 协议（装一次，agent 才知道什么时候记）+ MCP 一键安装 →「自检」确认 12 个工具可用。
+
+成就状态现在可推进：`needs_data` 的成就在成就库点「确认 CV」即可进入正式输出，页面会直接告诉你还差什么。
+
+### 当成桌面应用跑（2026-11-30 Step 0–2）
+
+三种用法，从轻到重，都不花钱：
+
+**① 单端口应用模式（推荐日常用）**
+
+```bash
+make app          # 后端直接服务 web/out，打开 http://127.0.0.1:7842
+```
+
+不需要 `make web`，也没有 CORS/端口问题。改了前端要重新导出时跑 `make build-web`。
+
+**② 装成 PWA（macOS，零成本，支持独立窗口 + 程序坞）**
+
+用 Chrome / Edge 打开 `http://127.0.0.1:7842` → 地址栏右侧「安装页面为应用」→ 之后从 Launchpad 直接打开，独立窗口、无地址栏。
+开机自启：系统设置 → 通用 → 登录项 → 加 `Cockpit`。
+
+**③ 原生壳（托盘 + 全局热键 + 随手记小窗）**
+
+```bash
+make desktop      # 产物: desktop/src-tauri/target/release/bundle/macos/Cockpit.app
+```
+
+- 启动时自动拉起本地后端（端口 7852，`scripts/desktop-backend.sh`），退出时关闭
+- 托盘图标：待认领数量 / 打开应用 / 随手记 / 退出
+- 全局热键 `⌘⇧Space` → 弹出「随手记」小窗，写一句回车即进候选池
+- **未签名**：仅本机自用可跑；换机器/分发给别人需要 Apple 开发者签名公证（每年 $99，本期不做）
+
+> ⚠️ 桌面壳和 `make app` 用的是同一个 `~/.cockpit/cockpit.db`，可以同时开着（SQLite 多进程读写没问题），只是会看到两份 UI。
 
 ### 数据与备份
 

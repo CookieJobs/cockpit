@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Cockpit",
+  "version": "0.1.0",
+  "identifier": "local.cockpit.app",
+  "build": {
+    "frontendDist": "../ui-fallback"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Cockpit",
+        "url": "index.html",
+        "width": 1280,
+        "height": 880,
+        "minWidth": 960,
+        "minHeight": 640,
+        "resizable": true,
+        "center": true,
+        "visible": false,
+        "focus": false
+      },
+      {
+        "label": "quick",
+        "title": "随手记",
+        "url": "index.html",
+        "width": 560,
+        "height": 320,
+        "resizable": false,
+        "center": true,
+        "alwaysOnTop": true,
+        "visible": false,
+        "focus": false,
+        "skipTaskbar": true,
+        "maximizable": false,
+        "minimizable": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "app"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "resources": {
+      "backend.json": "backend.json"
+    },
+    "macOS": {
+      "minimumSystemVersion": "10.15",
+      "infoPlist": "Info.plist"
+    }
+  }
+}

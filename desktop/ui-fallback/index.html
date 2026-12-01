@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cockpit</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 14px;
+        background: #0a0a0a;
+        color: #d4d4d4;
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+        user-select: none;
+        -webkit-app-region: drag;
+      }
+      .logo {
+        width: 56px; height: 56px; border-radius: 14px;
+        background: radial-gradient(circle at 32% 28%, #34d399, #059669 62%, #064e3b);
+        box-shadow: 0 8px 28px rgba(16, 185, 129, 0.28);
+      }
+      h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: 0.2px; }
+      p { margin: 0; font-size: 13px; line-height: 1.6; color: #8a8a8a; max-width: 520px; text-align: center; }
+      .dots::after {
+        content: "";
+        animation: dots 1.4s steps(4, end) infinite;
+      }
+      @keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+      .error { color: #f87171; font-weight: 500; }
+      code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #a3a3a3; }
+    </style>
+  </head>
+  <body>
+    <div class="logo"></div>
+    <h1 id="title">Cockpit 正在启动<span class="dots"></span></h1>
+    <p id="hint">
+      正在等待本地后端就绪（首次启动约 2–5 秒），稍后自动打开主窗口。
+    </p>
+    <script>
+      // 壳在启动失败时通过 webview.eval 注入错误文案；页面本身不依赖任何 IPC。
+      window.__cockpitSetError = function (message) {
+        document.getElementById("title").textContent = "Cockpit 启动失败";
+        document.getElementById("title").classList.add("error");
+        document.getElementById("hint").innerHTML = message;
+        document.querySelector(".logo").style.background =
+          "radial-gradient(circle at 32% 28%, #f87171, #b91c1c 62%, #450a0a)";
+      };
+    </script>
+  </body>
+</html>

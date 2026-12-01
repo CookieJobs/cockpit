@@ -20,6 +20,7 @@ import { useState, useMemo, useRef } from "react";
 import useSWR from "swr";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { Suspense } from "react";
 import {
   ArrowLeft,
   Sparkles,
@@ -45,7 +46,27 @@ const OUTPUT_META: Record<OutputType, { label: string; emoji: string; descriptio
   cv: { label: "CV", emoji: "📄", description: "按项目归纳全部可直接使用的成果" },
 };
 
+/**
+ * 2026-11-30 修: 静态导出（`output: 'export'`）下 `useSearchParams()` 必须包在
+ * Suspense 边界里，否则 `next build` 直接失败 —— 这也是为什么 web/out 一直是旧的：
+ * 生产构建其实早就坏了，只是日常都跑 dev server 没暴露出来。
+ * 现在拆成「壳 + 内部实现」，壳负责 Suspense 兜底。
+ */
 export default function ReportPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-bg text-fg flex items-center justify-center text-[13px] text-fg-muted">
+          加载周报 workspace…
+        </div>
+      }
+    >
+      <ReportWorkspace />
+    </Suspense>
+  );
+}
+
+function ReportWorkspace() {
   const searchParams = useSearchParams();
   // Query parameters make the former /cv route a compatibility redirect, while
   // normal report visits retain their existing weekly-product defaults.

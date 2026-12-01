@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Cockpit 主窗口 / 随手记小窗的默认能力。壳的窗口、托盘、热键全部走 Rust 侧，前端页面不需要 IPC；这里只保留 core:default，避免远程页面拿到多余权限。",
+  "windows": ["main", "quick"],
+  "permissions": [
+    "core:default",
+    "core:window:allow-show",
+    "core:window:allow-hide",
+    "core:window:allow-set-focus",
+    "core:window:allow-is-visible",
+    "core:window:allow-close"
+  ]
+}

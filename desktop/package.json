@@ -1,0 +1,15 @@
+{
+  "name": "cockpit-desktop",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Cockpit desktop shell (Tauri 2) — 托盘 + 全局热键 + 随手记小窗",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build",
+    "build:debug": "tauri build --debug"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <!-- 仓库在 ~/Documents 下：macOS 首次会弹“文件与文件夹”授权。这个文案就是弹窗正文。 -->
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>Cockpit 需要访问仓库目录（~/Documents/cockpit）来启动本地 FastAPI 后端并加载界面。仅本机使用，不会上传任何文件。</string>
+</dict>
+</plist>

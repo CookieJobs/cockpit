@@ -1,4 +1,4 @@
-.PHONY: help setup dev web all stop clean seed-demo harness project-gate synthetic-dogfood
+.PHONY: help setup dev web all app build-web desktop install-desktop stop clean seed-demo harness project-gate synthetic-dogfood
 
 # Python interpreter inside the project venv.
 # Prefer .venv312 (matches docs/harness conventions, e.g. capability gates) and fall
@@ -14,6 +14,10 @@ help:
 	@echo "  make dev        启动后端（http://localhost:7842）"
 	@echo "  make web        启动前端（http://localhost:3000）"
 	@echo "  make all        一个终端起后端+前端（颜色区分输出）"
+	@echo "  make app        单端口应用模式（后端直接服务 web/out，打开 http://127.0.0.1:7842）"
+	@echo "  make build-web  重新导出静态前端（做 app / 部署前跑）"
+	@echo "  make desktop    构建桌面壳 .app（托盘 + 全局热键 + 随手记）"
+	@echo "  make install-desktop  构建并安装到 ~/Applications"
 	@echo "  make stop       停掉所有 dev 进程"
 	@echo "  make clean      清 Python 缓存"
 	@echo "  make seed-demo  播种演示数据（清空项目/任务/成就后重置）"
@@ -28,10 +32,29 @@ setup:
 	@./scripts/setup.sh
 
 dev:
-	@.venv/bin/uvicorn app.main:app --reload --port 7842
+	@$(VENV_PY) -m uvicorn app.main:app --reload --port 7842
 
 web:
 	@cd web && npm run dev
+
+# 单端口应用模式 (2026-11-30 Step 0): 不用跑两条 dev server，也不需要 next run。
+# 生产模式让 FastAPI 直接服务 web/out（同源、无 CORS、可当 PWA 装到程序坞）。
+app:
+	@COCKPIT_ENV=production $(VENV_PY) -m uvicorn app.main:app --host 127.0.0.1 --port 7842
+
+build-web:
+	@./scripts/build-web.sh
+
+# 桌面壳 (Step 2): 构建 .app 到 desktop/src-tauri/target/release/bundle/macos/
+desktop:
+	@cd desktop && npm install && npx tauri build
+
+# 把构建好的 .app 拷到 ~/Applications（Launchpad 可见，可拖到 Dock / 登录项）
+install-desktop: desktop
+	@mkdir -p "$$HOME/Applications"
+	@rm -rf "$$HOME/Applications/Cockpit.app"
+	@cp -R desktop/src-tauri/target/release/bundle/macos/Cockpit.app "$$HOME/Applications/Cockpit.app"
+	@echo "==> 已安装: $$HOME/Applications/Cockpit.app（Launchpad 可见；拖到 Dock 或加登录项即可）"
 
 all:
 	@./scripts/dev-all.sh
@@ -50,7 +73,7 @@ clean:
 # 会清空当前 cockpit.db 里的项目/任务/成就/聊天, 保留 LLM 设置
 # 加 --force 跳过确认, --dry-run 只打印不写
 seed-demo:
-	@.venv/bin/python scripts/seed_demo.py $(filter-out $@,$(MAKECMDGOALS))
+	@$(VENV_PY) scripts/seed_demo.py $(filter-out $@,$(MAKECMDGOALS))
 	@echo "==> 演示数据就绪"
 
 harness:

@@ -1,0 +1,5 @@
+{
+  "repo_root": "/Users/liujin/Documents/cockpit",
+  "script": "scripts/desktop-backend.sh",
+  "port": 7852
+}

@@ -1,0 +1,22 @@
+{
+  "name": "Cockpit · 个人项目驾驶舱",
+  "short_name": "Cockpit",
+  "description": "不替你干活，替你记住你干过什么、要干什么。",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "lang": "zh-CN",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-1024.png", "sizes": "1024x1024", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "候选池", "url": "/candidates", "description": "认领 agent / 周报提交的候选" },
+    { "name": "写周报", "url": "/report", "description": "从成就库生成周报/述职/CV" },
+    { "name": "随手记", "url": "/quick", "description": "一句话记下刚做的事" }
+  ]
+}

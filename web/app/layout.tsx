@@ -8,6 +8,21 @@ export const metadata: Metadata = {
   title: "Cockpit · 你的个人项目驾驶舱",
   description: "不替你干活，替你记住你干过什么、要干什么。",
   applicationName: "Cockpit",
+  // 2026-11-30 Step 0: 让浏览器/桌面壳把它当应用装（PWA）
+  manifest: "/manifest.webmanifest",
+  appleWebApp: {
+    capable: true,
+    title: "Cockpit",
+    statusBarStyle: "black-translucent",
+  },
+  icons: {
+    icon: [
+      { url: "/icon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-180.png", sizes: "180x180", type: "image/png" }],
+  },
 };
 
 export const viewport: Viewport = {
