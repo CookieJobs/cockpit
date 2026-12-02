@@ -15,6 +15,7 @@
 ### 现行版本
 
 | 日期 | 主题 | 关联 Lessons | 详情 |
+| 2026-12-02 | **页面结构 v3 — 首页改为「本周流水线」，看板降级为 /board，视觉收敛（实色面板 + 翡翠绿）** | — | [→](2026-12-02-week-pipeline-v3.md) |
 | 2026-11-30 | **桌面应用化 Step 0–2 — 单端口生产模式 + PWA + Tauri 壳（托盘/热键/随手记），零成本** | — | [→](2026-11-30-desktop-app-step0-2.md) |
 | 2026-11-29 | **候选池 + Agent 读手 + 周报导入 — 成就一等公民、确认链路打通、ownership 区分作者** | — | [→](2026-11-29-candidate-pool-agent-capture.md) |
 | 2026-11-27 | **废止 AI 宪法 v1 — 边界并入 GOAL.md、测试更名 invariants** | — | [→](2026-11-27-constitution-retirement.md) |
