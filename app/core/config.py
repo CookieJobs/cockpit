@@ -124,7 +124,7 @@ class Settings(BaseSettings):
     # ===== 应用 =====
     # 注: dev 默认值留给本地 / 单元测试。Docker 部署时通过环境变量
     # COCKPIT_HOST=0.0.0.0 + COCKPIT_ENV=production 覆盖。
-    # 详见 docs/deployment.md
+    # 部署方式见 Makefile / scripts/
     cockpit_env: Literal["development", "production", "test"] = Field(
         default="development",
         alias="COCKPIT_ENV",

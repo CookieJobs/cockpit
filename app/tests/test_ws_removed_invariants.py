@@ -25,7 +25,7 @@ def test_ws_file_removed():
     assert not ws_path.exists(), (
         f"{ws_path} 重新出现了, 但 v1.0 占位 WebSocket 仍是死代码 (前端无 WS 客户端)。"
         "如果想真做实时同步, 应当配内存 pub/sub (broadcaster) 而不是回滚 v1.0 echo 端点。"
-        "决策记录见 docs/refactor/2026-07-22-cleanup.md"
+        "决策记录见 docs/changelog/"
     )
 
 

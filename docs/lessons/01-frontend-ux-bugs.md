@@ -116,7 +116,7 @@
 - **修法位置**：
   - `web/components/MainBoard.tsx` TaskRow 第一行 onClick (toggleExpand) + 展开 chevron 改指示器 + hover ✅ 按钮加回
   - `app/tests/test_complete_path_invariants.py` #2 改版 (反转) + #5 改版 (加回 hover ✅)
-  - `AGENTS.md` Changelog 加 v3 段 (推翻 v2 部分) → 已拆到 [docs/changelog/2026-07-21-status-menu-v3-taskrow.md](../../changelog/2026-07-21-status-menu-v3-taskrow.md)
+  - `AGENTS.md` Changelog 加 v3 段 (推翻 v2 部分) → 已拆到 [docs/changelog/2026-07-21-status-menu-v3-taskrow.md](../changelog/2026-07-21-status-menu-v3-taskrow.md)
 
 ## #13. ChatWindow 顶层 loading 框跟消息气泡内"思考中…"重复，视觉堆叠 (修于 2026-07-23)
 
@@ -160,7 +160,7 @@
   - **cv_status 三态让认知再加重一档**: ready / needs_data / pending, 大多数用户没空想直接选 ready, 但**形式上要选**
   - **价值是"未来兑现"用户当下看不到**: 弹窗就是纯成本, 沉淀的复利感要等 3 个月后写述职才能感受
 - **错误的设计哲学**: "完成即沉淀" (task-cockpit 核心) 没错, **错在执行** — 把全部成本压在用户最容易疲劳的那一刻, 又不让用户当下感受到沉淀的价值
-- **修法** (A+D 组合, 见 [docs/changelog/2026-07-28-complete-modal-minimal.md](../../changelog/2026-07-28-complete-modal-minimal.md) 完整记录):
+- **修法** (A+D 组合, 见 [docs/changelog/2026-07-28-complete-modal-minimal.md](../changelog/2026-07-28-complete-modal-minimal.md) 完整记录):
   - **A: 砍到 1 必填 + 智能预填 + 润色按钮**
     - outcome 唯一必填 (用户独有信息, LLM 推不出来)
     - cv 智能预填 `完成「${title}」` + ✨ 润色按钮调 LLM
@@ -198,7 +198,7 @@
 - **错误的设计假设**：
   - 假设"用户能主动回忆出价值" — 但认知科学告诉我们: **当下回忆 (recall) 比当下识别 (recognition) 难 10 倍**。给 4 个维度 chip, 用户能从里面识别/选择, 比让用户自由回忆容易得多
   - 假设"1 必填 + 1 智能预填就够" — 但智能预填只有"任务标题" 信息, 没有"任务类型" 信息, 没针对性
-- **修法** (A+B 组合, 见 [docs/changelog/2026-07-30-complete-modal-v4.md](../../changelog/2026-07-30-complete-modal-v4.md) 完整记录):
+- **修法** (A+B 组合, 见 [docs/changelog/2026-07-30-complete-modal-v4.md](../changelog/2026-07-30-complete-modal-v4.md) 完整记录):
   - **A: 任务标题分类 → 引导卡片 (前端, 纯函数)**
     - 新建 `web/lib/taskGuidance.ts`, 按 `task.title` 关键词分 5 类: `artifact` (PRD/PPT/文档) / `fix` (修/解决/bug) / `discussion` (开会/沟通) / `research` (调研/对比) / `generic` (兜底)
     - 每类给 `{emoji, label, 4 dimensions, placeholder, 2-3 followUp questions}`

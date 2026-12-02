@@ -17,7 +17,6 @@
 | 文件 | 何时读 | 性质 |
 |---|---|---|
 | 本文 §做不做：5 个问题 | **加功能前** | 决策清单 |
-| [`docs/architecture/ai-native-architecture-v1.md`](./docs/architecture/ai-native-architecture-v1.md) | 改 AI 子系统前 | 操作系统层 — 抽象层、接口契约、不变量 |
 | [`docs/changelog/`](./docs/changelog/README.md) | 改产品行为前 | 决策史 + 推翻链 — "为什么这么设计" |
 | [`docs/lessons/`](./docs/lessons/README.md) | 写代码/做 UX 前 | 历史踩坑 — 27 条已修过的真实教训 |
 

@@ -8,14 +8,11 @@ Cockpit 是一个给互联网产品/运营/技术人员的"工作流记忆外挂
 
 > 📦 GitHub: [CookieJobs/cockpit](https://github.com/CookieJobs/cockpit)
 
-## 设计文档
+## 发布门
 
-Cockpit 走"设计驱动"路线，AI 相关决策落在两层：架构定接口契约，capabilities 定发布门。
-
-| 层级 | 文件 | 性质 |
-|---|---|---|
-| 🏗️ **AI 架构** | [`docs/architecture/ai-native-architecture-v1.md`](./docs/architecture/ai-native-architecture-v1.md) | AI 子系统的操作系统层 — 抽象层、接口契约、不变量 |
-| 🛡️ **项目级 Harness** | [`docs/harness/capabilities-v1.yaml`](./docs/harness/capabilities-v1.yaml) | 已实现能力与本地 release gate 的注册表 |
+| 文件 | 性质 |
+|---|---|
+| [`docs/harness/capabilities-v1.yaml`](./docs/harness/capabilities-v1.yaml) | 已实现能力与本地 release gate 的注册表 |
 
 发布前运行：`make project-gate`。它不会把未来能力当失败，但会阻止已承诺能力的依赖缺失或测试失败。涉及 LLM provider / model / prompt 变更时，另运行 `.venv312/bin/python app/scripts/run_achievement_harness.py --suite current_baseline --semantic-judge --gate`。
 
@@ -264,8 +261,6 @@ make clean                   # 清 Python 缓存
 
 ## 文档
 
-- 📄 [产品需求文档 (PRD)](./docs/PRD.md)
-- 🏗️ [AI Native 架构](./docs/architecture/ai-native-architecture-v1.md)
 - 📚 [Changelog — 决策史与推翻链](./docs/changelog/README.md)
 - 🐛 [Lessons — 踩过的坑](./docs/lessons/README.md)
 

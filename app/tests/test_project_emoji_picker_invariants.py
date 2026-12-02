@@ -1,8 +1,7 @@
 """Source-level invariant tests for `web/components/ProjectEmojiPicker.tsx`.
 
-The approved design (`docs/superpowers/specs/2026-08-12-project-emoji-picker-hover-design.md`)
-locks the hover contract for the project emoji trigger, the unselected emoji grid
-cells, and the picker footer controls. The selected-state ring, the popover
+These tests lock the hover contract for the project emoji trigger, the unselected
+emoji grid cells, and the picker footer controls. The selected-state ring, the popover
 `popover-in` entrance animation, and the keyboard `focus-visible` ring are
 explicitly allowed exceptions and must not be flagged by these tests.
 
