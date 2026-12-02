@@ -195,3 +195,19 @@ curl -sS -o /dev/null -w "%{http_code}\n" http://localhost:3002/
 2. 真的需要 build 验证? — 大多数情况不需要, tsc + 端点级 pytest 够
 3. 必须 build 时用 `--distDir .next-build` 隔离 — `next build --distDir .next-build`
 4. 修完样式丢失按首案 5 步走, 不要尝试只删 `.next/` 不杀进程
+
+## #28. `next dev -p 3000` 端口被占 → EADDRINUSE 直接退出（修于 2026-12-02）
+
+- **症状**：`make all` / `make web` 起不来，控制台只看到一句 `前端退出，关闭后端`，翻日志才是 `Error: listen EADDRINUSE: address already in use :::3000`。同机的 noteWithAI（3000）、kids-diary-ai（3002）等项目常驻占端口。
+- **根因**：`next dev` **显式带 `-p` 时端口被占不会自动换**（不带 `-p` 才会尝试 3001/3002…）。cockpit 的 `package.json` 里写死 `next dev -p 3000` → 撞上就死。
+  - 更隐蔽的一层：`scripts/dev-all.sh` 的策略是"任一进程退出 → 另一个也一起关"，所以前端一崩，**后端也被一起杀掉**，用户只看到"服务没起来"，根本不知道根因是端口冲突。
+- **修法**：
+  - 1. 前端 dev 端口迁到 **3010**（3000/3001/3002 都是常客，3010 空着）
+  - 2. 端口**唯一来源** = `web/package.json` 的 `cockpit.devPort`；`scripts.dev`/`scripts.start`、`.env` 的 CORS 白名单、`scripts/dev-all.sh` / `scripts/setup.sh` 的提示文案都从这一处派生，改端口只改一行
+  - 3. `scripts/dev-all.sh` 启动前**预检端口占用**，撞了直接打印占用进程 + 改法，而不是让用户去猜
+- **教训**：
+  - **端口是单机共享资源** — 这台机器上常驻着好几个 Next 项目，端口号不能默认 "Next 默认值就是我的"
+  - **"某个进程挂了连带关掉另一个" 的编排会把根因藏起来** — 端口冲突要在编排层前置检查，不要指望从日志里翻
+  - **提示文案里的端口号会漂移** — 端口写死在一处、其余地方引用，不要复制粘贴出第二份真相
+  - **改了端口要连带检查"找 dev server"的测试** — `test_theme_toggle_invariants.py` 里有一组硬编码候选端口，端口一迁它就**静默 skip 掉自己该跑的用例**（lesson #27 复发检测因此失效）。已改成从 `web/package.json` 的 `cockpit.devPort` 读，跟随唯一来源
+  - **skip 不是 pass** — 回归跑完先看 skip 数有没有变，skip 数变多 = 有用例被静默跳过（这次是 1 → 2 → 1 才暴露出来）

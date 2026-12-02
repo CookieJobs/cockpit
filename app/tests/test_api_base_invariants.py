@@ -108,5 +108,5 @@ def test_api_ts_dev_fallback_preserved():
     dev_fallback = dev_fallback_match.group(1)
     assert "127.0.0.1:7842" in dev_fallback, (
         f"API_BASE 开发 fallback = {dev_fallback!r}, 应是 127.0.0.1:7842. "
-        "改成其他值会让本地 dev 体验坏掉 (next dev 3000 端口 fetch 走后端 7842)"
+        "改成其他值会让本地 dev 体验坏掉 (next dev 端口 fetch 走后端 7842)"
     )

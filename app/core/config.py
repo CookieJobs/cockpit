@@ -186,12 +186,16 @@ class Settings(BaseSettings):
     # ===== 安全 =====
     cockpit_encryption_key: str = Field(default="", alias="COCKPIT_ENCRYPTION_KEY")
 
-    # CORS 白名单（逗号分隔的 origin 列表）。默认开发期允许 3000 端口。
+    # CORS 白名单（逗号分隔的 origin 列表）。默认允许前端 dev 端口 3010
+    # （唯一来源: web/package.json 的 cockpit.devPort），并保留历史 3000。
     # Docker 部署时同源 (前端 build 由 FastAPI serve) 不会触发 CORS,
     # 但如果加 nginx 反代 80→7842, origin 变化, 需要把反代 origin 加进来。
     # 例: COCKPIT_CORS_ORIGINS="http://62.234.180.241,https://cockpit.example.com"
     cockpit_cors_origins: str = Field(
-        default="http://localhost:3000,http://127.0.0.1:3000",
+        default=(
+            "http://localhost:3010,http://127.0.0.1:3010,"
+            "http://localhost:3000,http://127.0.0.1:3000"
+        ),
         alias="COCKPIT_CORS_ORIGINS",
     )
 

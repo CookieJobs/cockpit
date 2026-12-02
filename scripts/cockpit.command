@@ -16,7 +16,7 @@
 #   - 之后双击就直接运行
 #
 # 自定义:
-#   - 移动项目: 改下面 PROJECT_DIR
+#   - 移动项目: 不用改，脚本按自身位置推导项目路径（见下方 PROJECT_DIR 逻辑）
 #   - 想后台跑: 改 make all 为 make all &
 #
 # 来源: scripts/cockpit.command (git 追踪), 桌面副本是 cp 出来的,
@@ -24,8 +24,15 @@
 
 set -euo pipefail
 
-# === 配置: 改这里 ===
-PROJECT_DIR="$HOME/Documents/myCraft/cockpit"
+# === 项目路径 ===
+# 1) 优先按脚本自身位置推导 —— 脚本在 <项目>/scripts/cockpit.command 时有效，
+#    项目搬家也不用改这里（之前写死的 $HOME/Documents/myCraft/cockpit 已经失效）。
+# 2) 兜底：脚本被 cp 到别处（比如桌面副本）时，用下面的路径。
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+PROJECT_DIR="$(cd "$SCRIPT_DIR/.." 2>/dev/null && pwd)"
+if [ ! -f "$PROJECT_DIR/Makefile" ]; then
+    PROJECT_DIR="$HOME/Documents/cockpit"
+fi
 
 # 设 Terminal 窗口标题为 "Cockpit Dev" (区分多个 Terminal 时好认)
 echo -ne "\033]0;Cockpit Dev\007"

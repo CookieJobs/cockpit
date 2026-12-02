@@ -3,10 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3000",
+    "dev": "next dev -p 3010",
     "build": "next build",
-    "start": "next start -p 3000",
+    "start": "next start -p 3010",
     "lint": "next lint"
+  },
+  "cockpit": {
+    "_comment": "前端 dev 端口的唯一来源。scripts.dev/start 用同一个值；scripts/dev-all.sh、setup.sh 也从这里读，改端口只改这里。3000/3001/3002 常被同机其他项目占用（next dev 显式 -p 时不自动换端口，会 EADDRINUSE 直接退出）。",
+    "devPort": 3010
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

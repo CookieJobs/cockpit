@@ -5,6 +5,11 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 
+# 前端端口的唯一来源是 web/package.json 的 cockpit.devPort
+# （scripts.dev 用同一个值；改端口只改 package.json 一处）
+WEB_PORT="$(grep -oE '"devPort"[[:space:]]*:[[:space:]]*[0-9]+' web/package.json 2>/dev/null | grep -oE '[0-9]+' | head -1)"
+WEB_PORT="${WEB_PORT:-3010}"
+
 echo "==> [1/4] Python venv..."
 if [ ! -d ".venv" ]; then
   python3 -m venv .venv
@@ -82,7 +87,7 @@ echo ""
 echo "==> 启动服务（任选其一）："
 echo "    make all          # 一终端起后端+前端（推荐：最简单）"
 echo "    make dev          # 终端 1：后端  http://localhost:7842"
-echo "    make web          # 终端 2：前端  http://localhost:3000"
+echo "    make web          # 终端 2：前端  http://localhost:${WEB_PORT}"
 echo ""
 echo "==> 启动后再访问："
-echo "    http://localhost:3000  → 右上角 ⚙️ 配 LLM"
+echo "    http://localhost:${WEB_PORT}  → 右上角 ⚙️ 配 LLM"

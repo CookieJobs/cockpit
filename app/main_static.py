@@ -48,7 +48,8 @@ def register_static_routes(app: FastAPI) -> None:
         logger.info(
             f"检测到 web/out/ 但 COCKPIT_ENV={settings.cockpit_env!r}, "
             "跳过静态服务 (避免本地 dev 拿到旧 build, 保持 dev 体验纯净). "
-            "用 `make web` 跑 next dev :3000, 或显式 COCKPIT_ENV=production 启用静态服务."
+            "用 `make web` 跑 next dev (端口见 web/package.json 的 cockpit.devPort), "
+            "或显式 COCKPIT_ENV=production 启用静态服务."
         )
         return
 

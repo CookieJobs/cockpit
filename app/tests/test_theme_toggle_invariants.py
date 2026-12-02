@@ -404,6 +404,29 @@ def test_end_to_end_theme_core_runs():
 # ===== 端到端: 编译产物用 var() (lesson #27 复发检测) =====
 
 
+def _cockpit_dev_ports() -> list[int]:
+    """前端 dev 端口候选。
+
+    唯一来源 = web/package.json 的 cockpit.devPort（改端口只改那一处）。
+    后面跟历史常见端口兜底 —— 这台机器上常驻别的 Next 项目，硬编码端口
+    迟早会漏掉真正的 cockpit（2026-12-02: 端口迁到 3010 后这里漏了，
+    测试直接 skip 掉自己该跑的用例）。
+    """
+    ports: list[int] = []
+    pkg = ROOT / "web" / "package.json"
+    try:
+        import json
+
+        data = json.loads(pkg.read_text(encoding="utf-8"))
+        port = data.get("cockpit", {}).get("devPort")
+        if isinstance(port, int):
+            ports.append(port)
+    except Exception:
+        pass
+    ports.extend([3100, 3002, 3001, 3000, 3005])
+    return ports
+
+
 def _locate_cockpit_dev_server() -> tuple[str | None, str]:
     """找到真正的 cockpit dev server，避免抓到别的项目的 CSS。"""
     import os as _os
@@ -414,7 +437,7 @@ def _locate_cockpit_dev_server() -> tuple[str | None, str]:
     explicit = _os.environ.get("COCKPIT_WEB_URL")
     if explicit:
         candidates.append(explicit)
-    for port in (3100, 3002, 3001, 3000, 3005):
+    for port in _cockpit_dev_ports():
         candidates.append(f"http://localhost:{port}/")
 
     for url in candidates:

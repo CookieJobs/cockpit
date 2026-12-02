@@ -12,7 +12,7 @@ help:
 	@echo ""
 	@echo "  make setup      首次环境准备（venv + pip + npm install + .env）"
 	@echo "  make dev        启动后端（http://localhost:7842）"
-	@echo "  make web        启动前端（http://localhost:3000）"
+	@echo "  make web        启动前端（http://localhost:3010）"
 	@echo "  make all        一个终端起后端+前端（颜色区分输出）"
 	@echo "  make app        单端口应用模式（后端直接服务 web/out，打开 http://127.0.0.1:7842）"
 	@echo "  make build-web  重新导出静态前端（做 app / 部署前跑）"

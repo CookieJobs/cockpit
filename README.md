@@ -168,7 +168,7 @@ make setup   # 首次：venv + pip + npm install + .env（幂等，跑过就跳�
 
 ```bash
 make dev   # 终端 1：后端 http://localhost:7842
-make web   # 终端 2：前端 http://localhost:3000
+make web   # 终端 2：前端 http://localhost:3010
 ```
 
 **选项 B：一个终端搞定**（颜色区分后端/前端输出，任一挂掉自动关另一个）
@@ -177,7 +177,10 @@ make web   # 终端 2：前端 http://localhost:3000
 make all
 ```
 
-打开 <http://localhost:3000>，右上角 ⚙ 设置 → 选 LLM 后端 → 填 key → 测试 → 保存。配置存在本地 db，重启不丢。
+打开 <http://localhost:3010>，右上角 ⚙ 设置 → 选 LLM 后端 → 填 key → 测试 → 保存。配置存在本地 db，重启不丢。
+
+> 前端端口 3010 的唯一来源是 `web/package.json` 的 `cockpit.devPort` —— 改端口只改那一处，`make web` / `make all` / setup 提示会跟着变。
+> 不用 3000 是因为同机常驻别的项目（noteWithAI 等）会占掉它，而 `next dev` 显式带 `-p` 时端口被占**不会自动换**，直接 `EADDRINUSE` 退出。
 
 ### 常用命令
 
@@ -205,7 +208,7 @@ cd web
 npm install
 cp .env.example .env.local   # ⚠️ 这一步必做：不建前端会打错端口（404）
 npm run dev
-# 访问 http://localhost:3000
+# 访问 http://localhost:3010
 ```
 
 ### 测试
