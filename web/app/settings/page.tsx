@@ -118,76 +118,109 @@ export default function SettingsPage() {
   return (
     <div className="min-h-screen bg-bg text-fg">
       <TopNav active="settings" />
-      <div className="max-w-2xl mx-auto p-6">
-        <div className="flex items-center gap-3 mb-6">
-          <h1 className="text-2xl font-semibold">设置</h1>
-        </div>
-
-        {/* 后端状态 */}
-        <section className="glass rounded-glass p-4 mb-4">
-          <h2 className="text-sm font-semibold text-fg-secondary uppercase tracking-wider mb-3">
-            后端连接
-          </h2>
-          {health ? (
-            <div className="flex items-center gap-2 text-sm">
-              <CheckCircle2 size={14} className="text-success" />
-              <span>已连接 · {health.name} v{health.version}</span>
-            </div>
-          ) : (
-            <div className="flex items-center gap-2 text-sm text-warning">
-              <AlertCircle size={14} />
-              <span>连接中...</span>
-            </div>
-          )}
-          {health?.data_recovery &&
-            (health.data_recovery.kind === "conflict" ||
-              health.data_recovery.kind === "failed") && (
-              <div className="mt-3 rounded border border-warning/40 bg-warning/5 p-3 text-sm text-warning">
-                <p>{health.data_recovery.message}</p>
-                <p className="mt-1 text-xs">当前库：{health.data_recovery.target}</p>
-                <p className="text-xs">历史副本：{health.data_recovery.misplaced}</p>
-                <p className="mt-2 text-xs">恢复完成前已暂停写入，请先备份并选择主库。</p>
-              </div>
-            )}
-        </section>
-
-        {/* LLM 配置（用户可编辑） */}
-        <LLMConfigForm
-          settings={settings}
-          onSaved={refreshSettings}
-        />
-
-        {/* .env 默认值（只读，作为参考） */}
-        {settings && settings.env_config && (
-          <EnvConfigDisplay env={settings.env_config} activeSource={settings.active_source} />
-        )}
-
-        {/* 数据 */}
-        <section className="glass rounded-glass p-4 mt-4">
-          <h2 className="text-sm font-semibold text-fg-secondary uppercase tracking-wider mb-3">
-            数据
-          </h2>
-          <div className="text-xs text-fg-muted space-y-1">
-            <p>数据目录：~/.cockpit/</p>
-            <p>数据库：cockpit.db (SQLite)</p>
-            <p>配置存：settings 表（key-value）</p>
-            <p>导出包不含 API Key 或其他 settings 配置。</p>
-          </div>
-        </section>
-
-        <DataAndBackup />
-
-        <section className="glass rounded-glass p-4 mt-4">
-          <h2 className="text-sm font-semibold text-fg-secondary uppercase tracking-wider mb-2">
-            高级接入
-          </h2>
-          <p className="text-xs text-fg-muted mb-3">
-            可选地把本地 Cockpit 数据接入你已经在使用的工具；不接入不影响日常使用。
+      <div className="mx-auto max-w-[1000px] px-4 sm:px-6 py-8">
+        <header className="mb-7">
+          <h1 className="text-[20px] font-semibold tracking-tight">设置</h1>
+          <p className="mt-1 text-[12.5px] text-fg-muted">
+            模型、数据与接入 · 全部只存在这台机器上
           </p>
-          <Link href="/integrations" className="text-sm text-accent hover:underline">
-            管理本地接入
-          </Link>
-        </section>
+        </header>
+
+        <div className="grid grid-cols-1 gap-8 md:grid-cols-[148px_1fr]">
+          {/* 分区导航：设置页是"查配置"的地方，左侧锚点比长滚动好找 */}
+          <nav aria-label="设置分区" className="hidden md:block">
+            <div className="sticky top-20 space-y-0.5">
+              {([
+                { id: "model", label: "模型" },
+                { id: "data", label: "数据与备份" },
+                { id: "access", label: "本地接入" },
+              ] as const).map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  className="block px-2.5 py-1.5 rounded-md text-[12.5px] text-fg-secondary hover:text-fg hover:bg-bg-tertiary transition-colors"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </div>
+          </nav>
+
+          <div className="min-w-0 space-y-6">
+            {/* 模型 */}
+            <section id="model" className="scroll-mt-20 space-y-4">
+              {/* 后端状态 — 一行就够，不占一个卡片 */}
+              <div className="flex items-center gap-2 text-[12.5px]">
+                {health ? (
+                  <>
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" aria-hidden />
+                    <span className="text-fg-secondary">
+                      本地服务已连接 · {health.name} v{health.version}
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <span className="h-1.5 w-1.5 rounded-full bg-warning" aria-hidden />
+                    <span className="text-warning">连接中…</span>
+                  </>
+                )}
+              </div>
+
+              {health?.data_recovery &&
+                (health.data_recovery.kind === "conflict" ||
+                  health.data_recovery.kind === "failed") && (
+                  <div className="rounded-md border border-warning/40 bg-warning/5 p-3 text-[12.5px] text-warning">
+                    <p>{health.data_recovery.message}</p>
+                    <p className="mt-1 text-[11.5px] text-fg-muted">当前库：{health.data_recovery.target}</p>
+                    <p className="text-[11.5px] text-fg-muted">历史副本：{health.data_recovery.misplaced}</p>
+                    <p className="mt-2 text-[11.5px]">恢复完成前已暂停写入，请先备份并选择主库。</p>
+                  </div>
+                )}
+
+              <LLMConfigForm settings={settings} onSaved={refreshSettings} />
+
+              {settings && settings.env_config && (
+                <EnvConfigDisplay env={settings.env_config} activeSource={settings.active_source} />
+              )}
+            </section>
+
+            {/* 数据与备份 */}
+            <section id="data" className="scroll-mt-20 space-y-4">
+              <DataAndBackup />
+
+              <div className="rounded-glass border border-border bg-bg-secondary p-5">
+                <h2 className="text-[13px] font-semibold text-fg mb-2.5">数据存放</h2>
+                <dl className="grid grid-cols-[96px_1fr] gap-x-3 gap-y-1.5 text-[12.5px]">
+                  <dt className="text-fg-muted">目录</dt>
+                  <dd className="text-fg-secondary font-mono">~/.cockpit/</dd>
+                  <dt className="text-fg-muted">数据库</dt>
+                  <dd className="text-fg-secondary font-mono">cockpit.db (SQLite)</dd>
+                  <dt className="text-fg-muted">配置</dt>
+                  <dd className="text-fg-secondary">settings 表（key-value）</dd>
+                  <dt className="text-fg-muted">导出包</dt>
+                  <dd className="text-fg-secondary">不含 API Key 或其他 settings 配置</dd>
+                </dl>
+              </div>
+            </section>
+
+            {/* 本地接入 */}
+            <section id="access" className="scroll-mt-20">
+              <div className="rounded-glass border border-border bg-bg-secondary p-5">
+                <h2 className="text-[13px] font-semibold text-fg">本地接入</h2>
+                <p className="mt-1.5 text-[12.5px] text-fg-muted leading-relaxed">
+                  可选地把 Cockpit 接到你已经在用的工具（Codex / Claude Code / MCP）。不接入不影响日常使用。
+                </p>
+                <Link
+                  href="/integrations"
+                  className="mt-3 inline-flex h-8 items-center px-3 rounded-md border border-border text-[12.5px] text-fg-secondary hover:text-fg hover:border-border-hover transition-colors"
+                >
+                  管理本地接入
+                  <span aria-hidden className="ml-1.5">→</span>
+                </Link>
+              </div>
+            </section>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -231,12 +264,12 @@ function DataAndBackup() {
     finally { setBusy(null); }
   };
 
-  return <section className="glass rounded-glass p-4 mt-4">
-    <h2 className="text-sm font-semibold text-fg-secondary uppercase tracking-wider mb-2">数据与备份</h2>
+  return <section className="rounded-glass border border-border bg-bg-secondary p-5">
+    <h2 className="text-[13px] font-semibold text-fg mb-2">数据与备份</h2>
     <p className="text-xs text-fg-muted mb-3">导入只接受 Cockpit 本地数据包；先预览，再明确确认。遇到相同 ID 不会合并或覆盖。</p>
     <div className="flex flex-wrap gap-2 items-center">
-      <button onClick={exportData} disabled={busy !== null} className="text-xs px-3 py-1.5 bg-bg border border-border rounded text-fg hover:border-accent disabled:opacity-50">{busy === "export" ? "导出中…" : "导出本地数据"}</button>
-      <label className="text-xs px-3 py-1.5 bg-bg border border-border rounded text-fg hover:border-accent cursor-pointer">
+      <button onClick={exportData} disabled={busy !== null} className="h-8 text-[12.5px] px-3 rounded-md bg-bg border border-border text-fg hover:border-border-hover disabled:opacity-50 transition-colors">{busy === "export" ? "导出中…" : "导出本地数据"}</button>
+      <label className="h-8 text-[12.5px] px-3 rounded-md bg-bg border border-border text-fg hover:border-border-hover cursor-pointer inline-flex items-center transition-colors">
         选择导入文件
         <input className="sr-only" type="file" accept="application/zip,.zip" onChange={(event) => void selectFile(event.target.files?.[0] || null)} />
       </label>
@@ -244,7 +277,7 @@ function DataAndBackup() {
     </div>
     {preview && <div className="mt-3 text-xs text-fg-secondary space-y-2">
       <p>将处理：{Object.entries(preview.counts).map(([name, count]) => `${name} ${count}`).join(" · ")}</p>
-      {hasConflicts ? <p className="text-warning">发现 ID 冲突：{Object.entries(preview.conflicts).filter(([, ids]) => ids.length).map(([name, ids]) => `${name} (${ids.length})`).join("、")}。请使用空数据库或不同数据包；不会覆盖原数据。</p> : <button onClick={importData} disabled={busy !== null} className="px-3 py-1.5 rounded bg-danger text-white disabled:opacity-50">{busy === "import" ? "导入中…" : "确认导入并创建备份"}</button>}
+      {hasConflicts ? <p className="text-warning">发现 ID 冲突：{Object.entries(preview.conflicts).filter(([, ids]) => ids.length).map(([name, ids]) => `${name} (${ids.length})`).join("、")}。请使用空数据库或不同数据包；不会覆盖原数据。</p> : <button onClick={importData} disabled={busy !== null} className="h-8 text-[12.5px] px-3 rounded-md bg-danger text-white font-medium disabled:opacity-50 transition-colors">{busy === "import" ? "导入中…" : "确认导入并创建备份"}</button>}
     </div>}
     {message && <p className="mt-3 text-xs text-fg-muted break-all">{message}</p>}
   </section>;
@@ -364,9 +397,9 @@ function LLMConfigForm({
   const currentSource = settings?.db_config ? "DB 用户配置" : "env 默认";
 
   return (
-    <section className="glass rounded-glass p-4 mb-4">
+    <section className="rounded-glass border border-border bg-bg-secondary p-5">
       <div className="flex items-center justify-between mb-3">
-        <h2 className="text-sm font-semibold text-fg-secondary uppercase tracking-wider">
+        <h2 className="text-[13px] font-semibold text-fg">
           LLM 配置
         </h2>
         <div className="flex items-center gap-2 text-xs">
@@ -383,42 +416,42 @@ function LLMConfigForm({
         </div>
       </div>
 
-      {/* 后端选择 */}
-      <div className="mb-3">
-        <label className="text-xs text-fg-secondary block mb-1.5">后端</label>
-        <div className="grid grid-cols-2 gap-2">
+      {/* 后端选择 —— v3: 紧凑分段控件（5 个后端铺成 2 列大卡太重，信息密度反而低） */}
+      <div className="mb-4">
+        <label className="text-[12px] text-fg-secondary block mb-1.5">后端</label>
+        <div className="flex flex-wrap gap-1" role="group" aria-label="LLM 后端">
           {VISIBLE_BACKENDS.map((b) => {
             const info = BACKEND_LABELS[b];
+            const active = backend === b;
             return (
               <button
                 key={b}
                 onClick={() => onBackendChange(b)}
-                className={`text-left p-2.5 rounded border transition ${
-                  backend === b
-                    ? "border-accent bg-accent/10"
-                    : "border-border hover:border-border-hover"
+                aria-pressed={active}
+                title={info.desc}
+                className={`h-8 px-2.5 rounded-md text-[12.5px] transition-colors ${
+                  active
+                    ? "bg-bg text-fg border border-accent/50"
+                    : "text-fg-secondary border border-border hover:text-fg hover:border-border-hover"
                 }`}
               >
-                <div className="flex items-center gap-1.5">
-                  <span className="text-sm font-medium text-fg">{info.name}</span>
-                  {info.docUrl && (
-                    <a
-                      href={info.docUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      onClick={(e) => e.stopPropagation()}
-                      className="text-[10px] text-fg-muted hover:text-accent"
-                      title="获取 API Key"
-                    >
-                      ↗ 拿 key
-                    </a>
-                  )}
-                </div>
-                <div className="text-[11px] text-fg-muted mt-0.5">{info.desc}</div>
+                {info.name}
               </button>
             );
           })}
+          {BACKEND_LABELS[backend]?.docUrl && (
+            <a
+              href={BACKEND_LABELS[backend].docUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="h-8 px-2 inline-flex items-center text-[11.5px] text-fg-muted hover:text-accent transition-colors"
+              title="获取 API Key"
+            >
+              ↗ 拿 key
+            </a>
+          )}
         </div>
+        <p className="mt-1.5 text-[11.5px] text-fg-muted">{BACKEND_LABELS[backend]?.desc}</p>
       </div>
 
       {/* Base URL */}
@@ -447,7 +480,7 @@ function LLMConfigForm({
             value={baseUrl}
             onChange={(e) => setBaseUrl(e.target.value)}
             placeholder="https://..."
-            className="w-full bg-bg border border-border rounded px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted focus:outline-none focus:border-accent font-mono"
+            className="w-full h-8 bg-bg border border-border rounded-md px-2.5 text-[13px] text-fg placeholder:text-fg-muted focus:outline-none focus:border-accent/60 font-mono transition-colors"
           />
         </div>
       )}
@@ -463,7 +496,7 @@ function LLMConfigForm({
                 if (e.target.value !== "__custom__") setModel(e.target.value);
                 else setModel("");
               }}
-              className="bg-bg border border-border rounded px-2.5 py-1.5 text-sm text-fg focus:outline-none focus:border-accent"
+              className="h-8 bg-bg border border-border rounded-md px-2.5 text-[13px] text-fg focus:outline-none focus:border-accent/60 transition-colors"
             >
               {presets.map((p) => (
                 <option key={p} value={p}>{p}</option>
@@ -475,7 +508,7 @@ function LLMConfigForm({
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
                 placeholder="自定义模型名"
-                className="flex-1 bg-bg border border-border rounded px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted focus:outline-none focus:border-accent"
+                className="flex-1 h-8 bg-bg border border-border rounded-md px-2.5 text-[13px] text-fg placeholder:text-fg-muted focus:outline-none focus:border-accent/60 transition-colors"
               />
             )}
           </div>
@@ -484,7 +517,7 @@ function LLMConfigForm({
             value={model}
             onChange={(e) => setModel(e.target.value)}
             placeholder="模型名..."
-            className="w-full bg-bg border border-border rounded px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted focus:outline-none focus:border-accent"
+            className="w-full h-8 bg-bg border border-border rounded-md px-2.5 text-[13px] text-fg placeholder:text-fg-muted focus:outline-none focus:border-accent/60 transition-colors"
           />
         )}
       </div>
@@ -506,7 +539,7 @@ function LLMConfigForm({
               value={apiKey}
               onChange={(e) => setApiKey(e.target.value)}
               placeholder={settings?.db_config?.has_key ? "输入新 key 替换" : "sk-..."}
-              className="flex-1 bg-bg border border-border rounded px-2.5 py-1.5 text-sm text-fg placeholder-fg-muted focus:outline-none focus:border-accent font-mono"
+              className="flex-1 h-8 bg-bg border border-border rounded-md px-2.5 text-[13px] text-fg placeholder:text-fg-muted focus:outline-none focus:border-accent/60 font-mono transition-colors"
             />
             <button
               onClick={() => setShowKey((s) => !s)}
@@ -524,7 +557,7 @@ function LLMConfigForm({
         <button
           onClick={test}
           disabled={testing}
-          className="text-xs px-3 py-1.5 bg-bg border border-border rounded text-fg hover:border-accent disabled:opacity-50 transition flex items-center gap-1"
+          className="h-8 text-[12.5px] px-3 rounded-md bg-bg border border-border text-fg hover:border-border-hover disabled:opacity-50 transition-colors flex items-center gap-1.5"
         >
           <Wrench size={12} />
           {testing ? "测试中..." : "测试连接"}
@@ -532,7 +565,7 @@ function LLMConfigForm({
         <button
           onClick={save}
           disabled={saving}
-          className="text-xs px-3 py-1.5 bg-accent text-bg rounded hover:bg-accent-hover disabled:opacity-50 transition flex items-center gap-1"
+          className="h-8 text-[12.5px] px-3 rounded-md bg-accent text-[#062018] font-medium hover:bg-accent-hover disabled:opacity-50 transition-colors flex items-center gap-1.5"
         >
           <Save size={12} />
           {saving ? "保存中..." : "保存"}
@@ -540,7 +573,7 @@ function LLMConfigForm({
         {settings?.db_config && (
           <button
             onClick={clear}
-            className="text-xs px-3 py-1.5 bg-bg border border-border rounded text-fg-secondary hover:text-danger hover:border-danger transition flex items-center gap-1"
+            className="h-8 text-[12.5px] px-3 rounded-md bg-bg border border-border text-fg-secondary hover:text-danger hover:border-danger/60 transition-colors flex items-center gap-1.5"
           >
             <Trash2 size={12} />
             清除配置
@@ -579,11 +612,14 @@ function EnvConfigDisplay({
   activeSource: string;
 }) {
   return (
-    <section className="glass rounded-glass p-4 mb-4">
-      <h2 className="text-sm font-semibold text-fg-secondary uppercase tracking-wider mb-3">
-        .env 默认配置（只读）
-      </h2>
-      <div className="text-xs space-y-1 text-fg-secondary font-mono">
+    <details className="rounded-glass border border-border bg-bg-secondary group">
+      <summary className="cursor-pointer px-5 py-3 text-[13px] text-fg-secondary hover:text-fg transition-colors select-none list-none flex items-center gap-2">
+        <span className="text-fg-muted group-open:hidden" aria-hidden>▸</span>
+        <span className="text-fg-muted hidden group-open:inline" aria-hidden>▾</span>
+        .env 默认配置
+        <span className="text-[11.5px] text-fg-muted">只读 · 仅作排障参考</span>
+      </summary>
+      <div className="px-5 pb-4 text-[12px] space-y-1 text-fg-secondary font-mono border-t border-border pt-3">
         <div>
           <span className="text-fg-muted">COCKPIT_LLM_BACKEND=</span>
           <span className="text-fg">{env.backend}</span>
@@ -604,10 +640,10 @@ function EnvConfigDisplay({
         </div>
       </div>
       {activeSource === "env" && (
-        <p className="text-[11px] text-fg-muted mt-2">
+        <p className="text-[11.5px] text-fg-muted mt-2 font-sans">
           当前 LLM 正在使用此配置。在上方表单保存即可覆盖。
         </p>
       )}
-    </section>
+    </details>
   );
 }

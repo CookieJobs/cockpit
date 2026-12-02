@@ -50,14 +50,19 @@ def test_project_card_shows_name_and_emoji():
 
 
 def test_project_card_shows_status_counts():
-    """项目卡片必须有 ready / pending / needs_data 三态计数。"""
+    """项目卡片必须有 ready / pending / needs_data 三态计数。
+
+    2026-12-03 v3 改: 计数标记从 emoji (✅/⏳/📊) 换成 Lucide 图标
+    (CheckCircle2/AlertCircle/Circle) —— DESIGN.md 规定 emoji 不承担 UI 语义。
+    契约不变: 三种状态计数仍必须各自可见且语义可区分。
+    """
     src = read_achv()
-    # ready 计数 (绿色 ✅)
-    assert "g.ready" in src and "✅" in src, "项目卡片必须显示 ready 数 (✅)"
-    # pending 计数
-    assert "g.pending" in src and "⏳" in src, "项目卡片必须显示 pending 数 (⏳)"
-    # needs_data 计数
-    assert "g.needs_data" in src and "📊" in src, "项目卡片必须显示 needs_data 数 (📊)"
+    assert "g.ready" in src and "CheckCircle2" in src, "项目卡片必须显示 ready 数 (CheckCircle2)"
+    assert "g.pending" in src and "Circle" in src, "项目卡片必须显示 pending 数 (Circle)"
+    assert "g.needs_data" in src and "AlertCircle" in src, "项目卡片必须显示 needs_data 数 (AlertCircle)"
+    assert 'title="可输出"' in src and 'title="还差数据"' in src and 'title="草稿"' in src, (
+        "三种计数必须带可读 title，不能只靠颜色/图标区分"
+    )
 
 
 def test_project_groups_sorted_by_ready_desc():

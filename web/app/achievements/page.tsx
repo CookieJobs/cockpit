@@ -13,9 +13,8 @@
  * 折叠: localStorage 持久化每个项目的展开/收起, 默认全部展开
  */
 import useSWR from "swr";
-import { api, type Achievement, type CVStatus, type Project, projectEmoji } from "@/lib/api";
+import { api, type Achievement, type Project, projectEmoji } from "@/lib/api";
 import {
-  ArrowLeft,
   Check,
   CheckCircle2,
   Circle,
@@ -24,15 +23,14 @@ import {
   Undo2,
   Trash2,
   Loader2,
-  Filter,
   ChevronDown,
-  Archive,
   ListTree,
   Clock,
+  Search,
+  Copy,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { getVisualTone } from "@/lib/visual-system";
 import { DataState } from "@/components/DataState";
 import { useToast } from "@/components/Toast";
 import { TopNav } from "@/components/TopNav";
@@ -78,10 +76,36 @@ export default function AchievementsPage() {
       /* ignore */
     }
   };
-  const { data: items, error, isLoading, mutate } = useSWR<Achievement[]>(
-    ["/api/achievements", filter],
-    () => (filter === "all" ? api.listAchievements() : api.listAchievements({ cv_status: filter as CVStatus }))
+  // 2026-12-03 v3: 一次取全量，过滤与搜索放到客户端 ——
+  // 好处是状态计数永远准确（服务端过滤会让"全部 N"变成"当前筛选 N"，用户没法判断规模）。
+  const { data: allItems, error, isLoading, mutate } = useSWR<Achievement[]>(
+    ["/api/achievements"],
+    () => api.listAchievements()
   );
+  const [query, setQuery] = useState("");
+  const items = useMemo(() => {
+    let list = allItems || [];
+    if (filter !== "all") list = list.filter((a) => a.cv_status === filter);
+    const q = query.trim().toLowerCase();
+    if (q) {
+      list = list.filter((a) =>
+        [a.title, a.cv, a.outcome, a.project].some((field) =>
+          (field || "").toLowerCase().includes(q)
+        )
+      );
+    }
+    return list;
+  }, [allItems, filter, query]);
+  const stats = useMemo(() => {
+    const s: Record<StatusFilter, number> = { all: 0, ready: 0, needs_data: 0, pending: 0 };
+    for (const a of allItems || []) {
+      s.all += 1;
+      if (a.cv_status === "ready") s.ready += 1;
+      else if (a.cv_status === "needs_data") s.needs_data += 1;
+      else s.pending += 1;
+    }
+    return s;
+  }, [allItems]);
 
   // 2026-08-11: 顺手 fetch projects 拿 emoji, 让成就页也跟主看板视觉一致。
   // 关键: 同一个 SWR key 全局共享, 主看板改了 emoji 后成就页会一起更新 (无需手动 revalidate)。
@@ -158,25 +182,43 @@ export default function AchievementsPage() {
     <div className="min-h-screen bg-bg text-fg">
       <TopNav active="assets" />
       <div className="max-w-4xl mx-auto p-6">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0">
-              <h1 className="text-[20px] font-semibold tracking-tight">成就库</h1>
-              <div className="mt-0.5 text-[12.5px] text-fg-muted">
-                只收你确认过的成果 · 周报、月度总结、述职与 CV 都从这里取
-              </div>
-            </div>
-            <span className="text-[12px] text-fg-muted tabular-nums">
-              {projectGroups.length} 个项目 · 共 {items?.length || 0} 项
-            </span>
+        {/* 页头：标题 + 一眼可见的资产规模（数字可直接点成筛选） */}
+        <div className="flex items-end justify-between gap-6 mb-5 flex-wrap">
+          <div>
+            <h1 className="text-[20px] font-semibold tracking-tight">成就库</h1>
+            <p className="mt-1 text-[12.5px] text-fg-muted">
+              只收你确认过的成果 · 周报、月度总结、述职与 CV 都从这里取
+            </p>
+          </div>
+          <div className="flex items-center gap-4 text-[12px] tabular-nums">
+            <span className="text-fg-secondary">{projectGroups.length} 个项目 · 共 {stats.all} 条</span>
+            <span className="text-success">可输出 {stats.ready}</span>
+            <span className="text-warning">还差数据 {stats.needs_data}</span>
+            <span className="text-fg-muted">草稿 {stats.pending}</span>
           </div>
         </div>
 
-        {/* v0.4.1 立: 视图模式 toggle (按项目 / 按时间) + 状态过滤 */}
-        <div className="flex items-center justify-between mb-4 flex-wrap gap-2">
-          {/* 视图模式 toggle */}
-          <div className="flex items-center gap-1.5 text-sm">
-            <span className="text-[11px] text-fg-muted mr-1">视图</span>
+        {/* 工具条：搜索 + 视图 + 状态筛选（全部是对象维度，不再混动作） */}
+        <div className="flex items-center gap-2 mb-4 flex-wrap">
+          <div className="relative min-w-[200px] max-w-[300px] flex-1">
+            <Search
+              size={13}
+              className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-muted pointer-events-none"
+            />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="搜索成果 / 项目"
+              aria-label="搜索成就"
+              className="w-full h-8 pl-8 pr-3 rounded-md bg-bg-secondary border border-border text-[12.5px] text-fg placeholder:text-fg-muted focus:outline-none focus:border-accent/50 transition-colors"
+            />
+          </div>
+
+          <div
+            className="flex items-center gap-0.5 rounded-md border border-border bg-bg-secondary p-0.5"
+            role="group"
+            aria-label="视图"
+          >
             {([
               { k: "project", label: "按项目", icon: ListTree },
               { k: "timeline", label: "按时间", icon: Clock },
@@ -184,15 +226,16 @@ export default function AchievementsPage() {
               <button
                 key={it.k}
                 onClick={() => updateViewMode(it.k)}
-                className={`text-[11.5px] px-2.5 py-1 rounded transition flex items-center gap-1 ${
+                aria-pressed={viewMode === it.k}
+                className={`h-7 px-2.5 rounded text-[12px] transition-colors flex items-center gap-1.5 ${
                   viewMode === it.k
-                    ? getVisualTone("interaction")
-                    : "text-fg-muted hover:text-fg border border-transparent hover:bg-bg-tertiary"
+                    ? "bg-bg-tertiary text-fg"
+                    : "text-fg-muted hover:text-fg"
                 }`}
                 title={
                   it.k === "project"
-                    ? "按项目分组看, 适合『我在哪些项目上有沉淀』"
-                    : "按时间倒序拉平, 适合『最近干了啥』"
+                    ? "按项目分组看，适合『我在哪些项目上有沉淀』"
+                    : "按时间倒序拉平，适合『最近干了啥』"
                 }
               >
                 <it.icon size={11} />
@@ -201,25 +244,31 @@ export default function AchievementsPage() {
             ))}
           </div>
 
-          {/* 状态过滤 — 让 needs_data 中间态可被发现 + 批量升级 */}
-          <div className="flex items-center gap-2 text-sm">
-            <Filter size={14} className="text-fg-muted" />
+          <div
+            className="ml-auto flex items-center gap-0.5 rounded-md border border-border bg-bg-secondary p-0.5"
+            role="group"
+            aria-label="状态筛选"
+          >
             {([
               { k: "all", label: "全部" },
-              { k: "needs_data", label: "📊 还差数据" },
-              { k: "pending", label: "⏳ 草稿" },
-              { k: "ready", label: "✅ ready" },
+              { k: "needs_data", label: "还差数据" },
+              { k: "pending", label: "草稿" },
+              { k: "ready", label: "可输出" },
             ] as { k: StatusFilter; label: string }[]).map((it) => (
               <button
                 key={it.k}
                 onClick={() => setFilter(it.k)}
-                className={`px-2.5 py-1 rounded text-[12px] transition ${
+                aria-pressed={filter === it.k}
+                className={`h-7 px-2.5 rounded text-[12px] transition-colors ${
                   filter === it.k
-                    ? getVisualTone("interaction")
-                    : "text-fg-muted hover:text-fg hover:bg-bg-tertiary"
+                    ? "bg-bg-tertiary text-fg"
+                    : "text-fg-muted hover:text-fg"
                 }`}
               >
                 {it.label}
+                {it.k !== "all" && (
+                  <span className="ml-1.5 text-[11px] tabular-nums opacity-70">{stats[it.k]}</span>
+                )}
               </button>
             ))}
           </div>
@@ -304,26 +353,37 @@ function ProjectSection({
   }
 
   return (
-    // 2026-08-23 v2 改: 玻璃拟态 project section 卡
-    <div className="glass rounded-glass overflow-hidden">
-      {/* Header — 项目级别 */}
+    // v3 (2026-12-03): 扁平化 —— 不再是"卡里套卡"，项目只是分组，一行一条成果
+    <section className="rounded-glass border border-border bg-bg-secondary overflow-hidden">
       <button
         onClick={onToggle}
-        className="w-full flex items-center gap-3 px-4 py-3 hover:bg-glass/[0.04] transition text-left"
+        aria-expanded={!collapsed}
+        className="w-full flex items-center gap-3 h-12 px-4 hover:bg-bg-tertiary/60 transition-colors text-left"
       >
-        <span className="text-[18px] flex-shrink-0">{projectEmoji({ id: group.project_id, emoji: group.emoji })}</span>
-        <span className="flex-1 min-w-0">
-          <span className="font-semibold text-fg truncate block">{group.project}</span>
-          <span className="text-[11px] text-fg-muted tabular-nums">
-            {group.total} 项
+        <span className="text-[16px] flex-shrink-0" aria-hidden>
+          {projectEmoji({ id: group.project_id, emoji: group.emoji })}
+        </span>
+        <span className="flex-1 min-w-0 flex items-baseline gap-2">
+          <span className="text-[13.5px] font-semibold text-fg truncate">{group.project}</span>
+          <span className="text-[11.5px] text-fg-muted tabular-nums shrink-0 flex items-center gap-2">
+            <span>{group.total} 条</span>
             {group.ready > 0 && (
-              <span className="text-success ml-1.5">✅ {group.ready}</span>
+              <span className="text-success inline-flex items-center gap-0.5" title="可输出">
+                <CheckCircle2 size={10} aria-hidden />
+                {group.ready}
+              </span>
             )}
             {group.needs_data > 0 && (
-              <span className="text-warning ml-1.5">📊 {group.needs_data}</span>
+              <span className="text-warning inline-flex items-center gap-0.5" title="还差数据">
+                <AlertCircle size={10} aria-hidden />
+                {group.needs_data}
+              </span>
             )}
             {group.pending > 0 && (
-              <span className="text-fg-muted ml-1.5">⏳ {group.pending}</span>
+              <span className="text-fg-muted inline-flex items-center gap-0.5" title="草稿">
+                <Circle size={10} aria-hidden />
+                {group.pending}
+              </span>
             )}
           </span>
         </span>
@@ -333,20 +393,17 @@ function ProjectSection({
         />
       </button>
 
-      {/* Body — 按日期分组的成就列表 (展开时) */}
       {!collapsed && (
-        <div className="border-t border-glass-border/30 px-3 py-3 space-y-4">
+        <div className="border-t border-border">
           {Object.entries(dateGroups)
             .sort(([a], [b]) => b.localeCompare(a))
             .map(([date, list]) => (
               <div key={date}>
-                <h2 className="text-[11px] font-semibold text-fg-muted uppercase tracking-[0.08em] mb-2 px-1">
-                  {date}
-                  <span className="ml-2 text-fg-secondary tabular-nums font-normal normal-case tracking-normal">
-                    {list.length}
-                  </span>
-                </h2>
-                <div className="divide-y divide-border/70">
+                <div className="flex items-center gap-2 h-8 px-4 bg-bg/40">
+                  <span className="text-[11.5px] text-fg-muted tabular-nums">{date}</span>
+                  <span className="text-[11px] text-fg-muted/70 tabular-nums">{list.length}</span>
+                </div>
+                <ul className="divide-y divide-border/70">
                   {list.map((a) => (
                     <AchievementItem
                       key={a.id}
@@ -355,12 +412,12 @@ function ProjectSection({
                       emoji={(a.project_id && projectsById.get(a.project_id)?.emoji) || null}
                     />
                   ))}
-                </div>
+                </ul>
               </div>
             ))}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -468,109 +525,130 @@ function AchievementItem({
     }
   };
 
+  /** 2026-12-03 v3: 一键复制成就陈述 —— 成就库的日常用法就是"拿走这句话"。 */
+  const copyCv = async () => {
+    try {
+      await navigator.clipboard.writeText(a.cv || a.outcome || a.title);
+      toast.success("已复制成就陈述");
+    } catch {
+      toast.warning("复制失败，请手动选中");
+    }
+  };
+
   return (
-    <div className="px-1 py-3 hover:bg-glass/[0.04] transition">
-      <div className="flex items-start justify-between gap-3">
+    <li className="px-4 py-3 hover:bg-bg-tertiary/40 transition-colors">
+      <div className="flex items-start gap-3">
         <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-2 mb-1 flex-wrap">
+          {/* 标题行：状态点 + 标题 + 状态文字（不只靠颜色） */}
+          <div className="flex items-center gap-2 flex-wrap">
             {a.cv_status === "ready" ? (
-              <CheckCircle2 size={13} className="text-success flex-shrink-0" />
+              <CheckCircle2 size={13} className="text-success flex-shrink-0" aria-label="可输出" />
             ) : a.cv_status === "needs_data" ? (
-              <AlertCircle size={13} className="text-warning flex-shrink-0" />
+              <AlertCircle size={13} className="text-warning flex-shrink-0" aria-label="还差数据" />
             ) : (
-              <Circle size={13} className="text-fg-muted flex-shrink-0" />
+              <Circle size={13} className="text-fg-muted flex-shrink-0" aria-label="草稿" />
             )}
-            <h3 className="font-semibold text-fg text-[14px] truncate">{a.title}</h3>
+            <h3 className="font-medium text-fg text-[13.5px] truncate">{a.title}</h3>
             {a.cv_status === "needs_data" && (
               <Link
                 href={`/achievements/follow-up?focus=${a.id}`}
-                className="text-[10px] px-1.5 py-0.5 rounded bg-warning/5 text-warning font-medium"
-                title="补全追问后会自动进入 ready"
+                className="text-[11px] px-1.5 py-0.5 rounded border border-warning/30 text-warning hover:bg-warning/10 transition-colors"
+                title="补全追问 / 确认 CV 后进入可输出"
               >
-                📊 还差数据 · 去补全
+                还差数据 · 去补全
               </Link>
             )}
             {a.cv_status === "pending" && (
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-fg-muted/15 text-fg-muted font-medium">
-                ⏳ 草稿
+              <span className="text-[11px] px-1.5 py-0.5 rounded border border-border text-fg-muted">
+                草稿
               </span>
             )}
           </div>
+
           {editing ? (
             <div className="mt-2 space-y-2">
               <textarea
                 value={editCv}
                 onChange={(e) => setEditCv(e.target.value)}
                 rows={3}
-                className="w-full bg-bg-secondary border border-border rounded px-2 py-1.5 text-sm text-fg focus:outline-none focus:border-accent"
+                aria-label="编辑成就陈述"
+                className="w-full bg-bg border border-border rounded-md px-2.5 py-2 text-[13px] text-fg leading-relaxed focus:outline-none focus:border-accent/50 transition-colors"
               />
               <div className="flex gap-2">
                 <button
                   onClick={saveEdit}
-                  className="text-xs px-3 py-1 bg-accent text-bg rounded hover:bg-accent-hover"
+                  className="h-7 text-[12px] px-3 rounded-md bg-accent text-[#062018] font-medium hover:bg-accent-hover transition-colors"
                 >
                   保存
                 </button>
                 <button
                   onClick={() => setEditing(false)}
-                  className="text-xs px-3 py-1 bg-bg-tertiary text-fg-secondary rounded"
+                  className="h-7 text-[12px] px-3 rounded-md border border-border text-fg-secondary hover:text-fg hover:border-border-hover transition-colors"
                 >
                   取消
                 </button>
               </div>
             </div>
           ) : (
-            <>
-              {a.cv && (
-                <p className="text-sm text-fg-secondary mt-1">{a.cv}</p>
-              )}
-              {a.outcome && (
-                <p className="text-xs text-fg-muted mt-1">结果：{a.outcome}</p>
+            <div className="mt-1 space-y-0.5">
+              {a.cv && <p className="text-[13px] text-fg-secondary leading-relaxed">{a.cv}</p>}
+              {a.outcome && a.outcome !== a.cv && (
+                <p className="text-[12px] text-fg-muted leading-relaxed">
+                  <span className="text-fg-muted/70">结果 · </span>
+                  {a.outcome}
+                </p>
               )}
               {a.reflection && (
-                <p className="text-xs text-fg-muted mt-1">复盘：{a.reflection}</p>
+                <p className="text-[12px] text-fg-muted leading-relaxed">
+                  <span className="text-fg-muted/70">复盘 · </span>
+                  {a.reflection}
+                </p>
               )}
-            </>
+            </div>
           )}
 
-          {/* needs_data 的"差什么" + 确认 CV 通道 (2026-11-29 立) */}
+          {/* needs_data：差什么 + 确认通道 */}
           {a.cv_status === "needs_data" && (
             <>
               <UnmetReasons reasons={unmetReasons} />
-              <div className="mt-1.5 flex items-center gap-2 flex-wrap">
+              <div className="mt-2 flex items-center gap-2 flex-wrap">
                 <button
                   onClick={confirmCv}
                   disabled={confirming}
-                  className="text-[10.5px] px-2 py-0.5 rounded border border-warning/30 bg-warning/5 text-warning hover:bg-warning/10 transition disabled:opacity-40 flex items-center gap-1"
+                  className="h-6 text-[11.5px] px-2 rounded border border-accent/30 bg-accent/5 text-accent hover:bg-accent/10 transition-colors disabled:opacity-40 flex items-center gap-1"
                   title="确认当前 CV 就是我认可的版本 — 这是 needs_data 进入正式输出的唯一通道"
                 >
-                  {confirming ? (
-                    <Loader2 size={10} className="animate-spin" />
-                  ) : (
-                    <Check size={10} />
-                  )}
+                  {confirming ? <Loader2 size={10} className="animate-spin" /> : <Check size={10} />}
                   {confirming ? "确认中…" : "确认 CV"}
                 </button>
-                <span className="text-[10px] text-fg-muted">确认后即可进入周报 / CV</span>
+                <span className="text-[11px] text-fg-muted">确认后即可进入周报 / CV</span>
               </div>
             </>
           )}
         </div>
+
         {!editing && (
-          <div className="flex items-center gap-1 flex-shrink-0">
+          <div className="flex items-center gap-0.5 shrink-0">
+            <button
+              onClick={copyCv}
+              className="p-1.5 rounded text-fg-muted hover:text-fg hover:bg-bg-tertiary transition-colors"
+              title="复制成就陈述"
+              aria-label={`复制成就陈述：${a.title}`}
+            >
+              <Copy size={13} />
+            </button>
             <button
               onClick={startEdit}
-              className="p-1.5 text-fg-muted hover:text-fg transition"
+              className="p-1.5 rounded text-fg-muted hover:text-fg hover:bg-bg-tertiary transition-colors"
               title="编辑 CV"
             >
               <Edit2 size={13} />
             </button>
             {a.task_id === null ? (
-              // 没有关联任务的成就没有"撤销回任务"语义 → 删除
               <button
                 onClick={remove}
                 disabled={deleting}
-                className="p-1.5 text-fg-muted hover:text-danger transition disabled:opacity-40"
+                className="p-1.5 rounded text-fg-muted hover:text-danger hover:bg-bg-tertiary transition-colors disabled:opacity-40"
                 title="删除（没有关联任务，无法撤销）"
               >
                 {deleting ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
@@ -578,7 +656,7 @@ function AchievementItem({
             ) : (
               <button
                 onClick={undo}
-                className="p-1.5 text-fg-muted hover:text-danger transition"
+                className="p-1.5 rounded text-fg-muted hover:text-danger hover:bg-bg-tertiary transition-colors"
                 title="撤销"
               >
                 <Undo2 size={13} />
@@ -587,7 +665,7 @@ function AchievementItem({
           </div>
         )}
       </div>
-    </div>
+    </li>
   );
 }
 
