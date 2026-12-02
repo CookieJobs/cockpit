@@ -17,41 +17,43 @@
  *   --color-glass-border (255 255 255) — 边框白, alpha 8-12% 控强度
  * ========================================================================= */
 :root {
-  /* v2: 单 dark 主题, no light mode */
+  /* v3 (2026-12-02): 收敛为「黑底实色面板 + 克制动作色 + 金色资产」。
+   * 推翻 v2 的玻璃拟态默认与霓虹绿装饰（见 DESIGN.md）。
+   * 颜色仍以 "R G B" 三元组存储，Tailwind 侧用 rgb(var(--color-X) / <alpha>) 引用。 */
   color-scheme: dark;
 
-  /* 表面层: 纯黑底 + 极深的渐变层次 */
-  --color-bg: 0 0 0;                     /* 纯黑, 参考图同 */
-  --color-bg-secondary: 10 10 10;        /* 卡片底 */
-  --color-bg-tertiary: 18 18 18;         /* input / hover */
+  /* 表面层：近黑画布 + 实色面板（无玻璃、无半透明白） */
+  --color-bg: 11 12 13;                  /* #0B0C0D 画布 */
+  --color-bg-secondary: 18 20 23;        /* #121417 面板 */
+  --color-bg-tertiary: 26 29 33;         /* #1A1D21 输入/hover/选中行 */
 
-  /* 玻璃拟态专用 token — 都是 (255 255 255), 用 alpha 调强度 */
-  --color-glass: 255 255 255;            /* bg-glass/4 = bg-glass/8 */
-  --color-glass-border: 255 255 255;    /* border-glass-border/8 = border-glass-border/12 */
+  /* 保留 token 名（组件仍在引用），语义改为"无效果" */
+  --color-glass: 255 255 255;
+  --color-glass-border: 255 255 255;
 
-  /* 边框: 中性灰, 不用蓝调 */
-  --color-border: 38 38 38;              /* #262626, 跟 bg-secondary 拉开 */
-  --color-border-hover: 64 64 64;        /* #404040, hover 反馈 */
+  /* 描边：实线中性灰 */
+  --color-border: 38 42 47;              /* #262A2F */
+  --color-border-hover: 58 64 72;        /* #3A4048 */
 
-  /* 文字: 不纯白 (#f5f5f5 留 4% 灰, 看起来更高级) */
-  --color-fg: 245 245 245;               /* #f5f5f5, 主文字 */
-  --color-fg-secondary: 163 163 163;     /* #a3a3a3, 次要文字 (亮一档过 WCAG AA) */
-  --color-fg-muted: 115 115 115;         /* #737373, 提示文字 (要警惕对比度) */
+  /* 文字 */
+  --color-fg: 236 238 241;               /* #ECEEF1 */
+  --color-fg-secondary: 167 173 182;     /* #A7ADB6 → 对面板 7.3:1 */
+  --color-fg-muted: 124 131 140;         /* #7C838C → 对画布 4.6:1 */
 
-  /* 主 accent: 霓虹绿 — 对标参考图主调 */
-  --color-accent: 0 255 136;             /* #00ff88 */
-  --color-accent-hover: 56 255 156;      /* #38ff9c, hover 稍亮 */
+  /* 动作色：翡翠绿，只用于主操作/选中/待确认计数 */
+  --color-accent: 47 208 138;            /* #2FD08A */
+  --color-accent-hover: 74 221 160;      /* #4ADDA0 */
 
-  /* 成就/资产: 金 (跟霓虹绿区分, lesson #asset 立) */
-  --color-asset: 251 191 36;             /* #fbbf24 amber-400 */
-  --color-asset-hover: 253 224 71;       /* #fde047 amber-300 */
+  /* 资产色：金色，只用于成就/积累相关数字与图标 */
+  --color-asset: 226 180 87;             /* #E2B457 */
+  --color-asset-hover: 240 200 120;
 
-  /* 语义色 (亮一档, 适配纯黑底) */
-  --color-success: 34 220 122;           /* #22dc7a, 亮绿, 区别于 accent 霓虹 */
-  --color-warning: 251 176 60;           /* #fbb03c, 暖橙 (避跟 asset 金撞色) */
-  --color-warning-hover: 253 200 90;
-  --color-danger: 248 80 80;             /* #f85050, 亮红 */
-  --color-info: 96 165 250;              /* #60a5fa, 亮蓝 */
+  /* 语义色（降饱和，适配近黑底） */
+  --color-success: 63 203 142;           /* #3FCB8E */
+  --color-warning: 229 166 75;           /* #E5A64B */
+  --color-warning-hover: 240 185 105;
+  --color-danger: 228 104 95;            /* #E4685F */
+  --color-info: 111 168 220;             /* #6FA8DC */
 }
 
 * {
@@ -92,47 +94,32 @@ body {
  *  抽成 utility 避免每个组件重复写 className 串
  * ========================================================================= */
 @layer utilities {
-  /* 标准玻璃: 模糊 24px + 半透白底 + 1px 半透白边 + 内部高光 */
+  /* v3: .glass 不再是玻璃拟态，而是"实色面板"的别名。
+   * 保留类名是为了不动 60 处调用点；视觉由 DESIGN.md 定义：
+   * 实色底 + 1px 描边 + 圆角，不叠加阴影、不做 backdrop 模糊。 */
   .glass {
-    background: rgb(var(--color-glass) / 0.04);
-    backdrop-filter: blur(24px) saturate(180%);
-    -webkit-backdrop-filter: blur(24px) saturate(180%);
-    border: 1px solid rgb(var(--color-glass-border) / 0.08);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.06),
-      0 8px 32px rgb(0 0 0 / 0.4);
+    background: rgb(var(--color-bg-secondary));
+    border: 1px solid rgb(var(--color-border));
   }
-  /* 加强玻璃: 模糊 32px + 更明显底色, 适合 modal / 浮层 */
+  /* 浮起面板（modal / popover）：比面板亮一档，允许一层克制的阴影 */
   .glass-strong {
-    background: rgb(10 10 10 / 0.85);
-    backdrop-filter: blur(32px) saturate(180%);
-    -webkit-backdrop-filter: blur(32px) saturate(180%);
-    border: 1px solid rgb(var(--color-glass-border) / 0.12);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.08),
-      0 16px 64px rgb(0 0 0 / 0.6);
+    background: rgb(var(--color-bg-secondary));
+    border: 1px solid rgb(var(--color-border-hover));
+    box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
   }
-  /* hover 状态: 内部高光 + 边框加强 */
+  /* hover 态：只提亮底色与描边，不加阴影 */
   .glass-hover {
-    background: rgb(var(--color-glass) / 0.06);
-    border-color: rgb(var(--color-glass-border) / 0.14);
-    box-shadow:
-      inset 0 1px 0 0 rgb(255 255 255 / 0.10),
-      0 12px 40px rgb(0 0 0 / 0.5);
+    background: rgb(var(--color-bg-tertiary));
+    border-color: rgb(var(--color-border-hover));
   }
-  /* 霓虹绿发光环 (主按钮/active 状态用) */
+  /* v3: 去掉霓虹发光，只保留一圈 1px 环表达 focus/active */
   .glow-accent {
-    box-shadow:
-      0 0 0 1px rgb(var(--color-accent) / 0.5),
-      0 0 16px rgb(var(--color-accent) / 0.4),
-      0 0 32px rgb(var(--color-accent) / 0.2);
+    box-shadow: 0 0 0 1px rgb(var(--color-accent) / 0.55);
   }
-  /* 3D 透视容器 (卡片堆叠用) */
   .perspective-card {
     perspective: 1200px;
     perspective-origin: 50% 30%;
   }
-  /* 保留 3D (子元素需要 preserve-3d) */
   .preserve-3d {
     transform-style: preserve-3d;
   }
@@ -191,7 +178,7 @@ body {
 }
 .markdown strong {
   font-weight: 600;
-  color: rgb(var(--color-accent));
+  color: rgb(var(--color-fg));
 }
 .markdown code {
   background: rgb(var(--color-glass) / 0.06);
@@ -329,5 +316,19 @@ body {
   .tooltip-in,
   .fade-in {
     animation: none !important;
+  }
+}
+
+/* ===========================================================================
+ * v3 (2026-12-02): 尊重系统「减少动态效果」
+ * ========================================================================= */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

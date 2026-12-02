@@ -17,6 +17,7 @@ import useSWR from "swr";
 import { api, type BackupPreview, type ChatMessage } from "@/lib/api";
 import { useState, useEffect } from "react";
 import { DataState } from "@/components/DataState";
+import { TopNav } from "@/components/TopNav";
 
 type Backend = "anthropic" | "deepseek" | "minimax" | "openai" | "custom";
 
@@ -116,11 +117,9 @@ export default function SettingsPage() {
 
   return (
     <div className="min-h-screen bg-bg text-fg">
+      <TopNav active="settings" />
       <div className="max-w-2xl mx-auto p-6">
         <div className="flex items-center gap-3 mb-6">
-          <Link href="/" className="text-fg-muted hover:text-fg transition">
-            <ArrowLeft size={18} />
-          </Link>
           <h1 className="text-2xl font-semibold">设置</h1>
         </div>
 

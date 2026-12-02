@@ -35,6 +35,7 @@ import { useEffect, useMemo, useState } from "react";
 import { getVisualTone } from "@/lib/visual-system";
 import { DataState } from "@/components/DataState";
 import { useToast } from "@/components/Toast";
+import { TopNav } from "@/components/TopNav";
 
 type StatusFilter = "all" | "needs_data" | "pending" | "ready";
 // v0.4.1 立: 视图模式 — 按项目分组 vs 按时间倒序
@@ -155,18 +156,17 @@ export default function AchievementsPage() {
 
   return (
     <div className="min-h-screen bg-bg text-fg">
+      <TopNav active="assets" />
       <div className="max-w-4xl mx-auto p-6">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-fg-muted hover:text-fg transition"
-            >
-              <ArrowLeft size={18} />
-            </Link>
-            <h1 className="text-2xl font-semibold">成就库</h1>
-            {/* 统计: 项目数 + 总数 */}
-            <span className="text-sm text-fg-muted">
+            <div className="min-w-0">
+              <h1 className="text-[20px] font-semibold tracking-tight">成就库</h1>
+              <div className="mt-0.5 text-[12.5px] text-fg-muted">
+                只收你确认过的成果 · 周报、月度总结、述职与 CV 都从这里取
+              </div>
+            </div>
+            <span className="text-[12px] text-fg-muted tabular-nums">
               {projectGroups.length} 个项目 · 共 {items?.length || 0} 项
             </span>
           </div>
@@ -238,19 +238,22 @@ export default function AchievementsPage() {
           )
         ) : projectGroups.length === 0 ? (
           <div className="rounded-lg border border-border bg-bg-secondary p-8 text-center space-y-3">
-            <div className="text-[28px]">🎯</div>
-            <div className="text-[15px] text-fg-secondary font-medium">
-              还没有成就 — 完成第一个任务，自动沉淀到成就库
-            </div>
-            <div className="text-[13px] text-fg-muted">
-              完成后弹窗会帮你把"动作"翻译成"成就陈述"，未来写周报/述职时直接取用
+            <div className="text-[15px] text-fg-secondary font-medium">还没有成就</div>
+            <div className="mx-auto max-w-[52ch] text-[13px] text-fg-muted leading-relaxed">
+              成就只从两条路进来：在候选池认领 Agent / 周报提交的成果，或在任务完成时沉淀。
             </div>
             <div className="flex items-center justify-center gap-2 pt-1">
               <Link
-                href="/"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium bg-accent/5 text-accent border border-accent/30 hover:bg-accent/10 transition"
+                href="/candidates"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] font-medium bg-accent text-[#062018] hover:bg-accent-hover transition"
               >
-                打开看板
+                去候选池
+              </Link>
+              <Link
+                href="/board"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-[12px] text-fg-secondary border border-border hover:text-fg hover:border-border-hover transition"
+              >
+                打开任务面板
               </Link>
             </div>
           </div>

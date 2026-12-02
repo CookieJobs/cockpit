@@ -37,6 +37,7 @@ import { api, type Achievement, type OutputType } from "@/lib/api";
 import { TIME_RANGES } from "@/lib/templates";
 import { getVisualTone } from "@/lib/visual-system";
 import { DataState } from "@/components/DataState";
+import { TopNav } from "@/components/TopNav";
 
 const OUTPUT_TYPES: OutputType[] = ["weekly", "monthly", "review", "cv"];
 const OUTPUT_META: Record<OutputType, { label: string; emoji: string; description: string }> = {
@@ -148,33 +149,18 @@ function ReportWorkspace() {
 
   return (
     <div className="min-h-screen bg-bg text-fg">
+      <TopNav active="output" />
       <div className="max-w-7xl mx-auto px-6 py-6">
         {/* Header */}
         <div className="flex items-center justify-between mb-5">
           <div className="flex items-center gap-3">
-            <Link
-              href="/"
-              className="text-fg-muted hover:text-fg transition"
-            >
-              <ArrowLeft size={18} />
-            </Link>
             <div>
-              <h1 className="text-[20px] font-semibold flex items-center gap-2">
-                <Sparkles size={16} className="text-accent" />
-                周报/述职 workspace
-              </h1>
-              <div className="text-[13px] text-fg-muted mt-0.5">
-                5 分钟搞定, 不是 30 分钟翻成就库
+              <h1 className="text-[20px] font-semibold tracking-tight">产出</h1>
+              <div className="text-[12.5px] text-fg-muted mt-0.5">
+                周报、月度总结、述职与 CV 都从同一份成就库生成，只用你确认过的成果
               </div>
             </div>
           </div>
-          <Link
-            href="/achievements"
-            className="text-[12px] text-fg-muted hover:text-fg transition flex items-center gap-1.5"
-          >
-            <Calendar size={12} />
-            成就库
-          </Link>
         </div>
 
         {/* v0.3.2 立: 补全追问 section — 写周报时主动调出"还有 N 条待补追问" */}
@@ -225,9 +211,7 @@ function ReportWorkspace() {
         <div className="glass rounded-glass p-4 mb-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <div className="text-[11px] uppercase tracking-[0.1em] text-fg-muted font-semibold mb-2">
-                时间范围
-              </div>
+              <div className="text-[12px] text-fg-muted mb-2">时间范围</div>
               <div className="flex gap-1.5 flex-wrap">
                 {TIME_RANGES.map((r) => (
                   <button
@@ -249,9 +233,7 @@ function ReportWorkspace() {
               </div>
             </div>
             <div>
-              <div className="text-[11px] uppercase tracking-[0.1em] text-fg-muted font-semibold mb-2">
-                模板
-              </div>
+              <div className="text-[12px] text-fg-muted mb-2">模板</div>
               <div className="flex gap-1.5 flex-wrap">
                 {OUTPUT_TYPES.map((outputType) => {
                   const t = OUTPUT_META[outputType];
@@ -266,7 +248,7 @@ function ReportWorkspace() {
                     }`}
                     title={t.description}
                   >
-                    {t.emoji} {t.label}
+                    {t.label}
                   </button>
                   );
                 })}
@@ -283,14 +265,14 @@ function ReportWorkspace() {
           {/* 左侧 40%: 待补成就 + 升级入口 */}
           <div className="col-span-1 space-y-3 md:col-span-5">
             <PendingCard
-              title="📊 还差数据"
+              title="还差数据"
               hint="cv 已写但证据不全 — 补充数据后才会进入报告"
               items={needsDataItems}
-              emptyText="没有还差数据的成就 ✨"
+              emptyText="没有还差数据的成就"
               accent="warning"
             />
             <PendingCard
-              title="⏳ 草稿"
+              title="草稿"
               hint="当时没写完 — 先补全再进入报告"
               items={pendingOnly}
               emptyText="没有草稿项"

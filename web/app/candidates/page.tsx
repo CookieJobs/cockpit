@@ -37,6 +37,7 @@ import { api, type Candidate, type CandidateStatus } from "@/lib/api";
 import { DataState } from "@/components/DataState";
 import { WeeklyImportModal } from "@/components/WeeklyImportModal";
 import { useToast } from "@/components/Toast";
+import { TopNav } from "@/components/TopNav";
 import { getVisualTone } from "@/lib/visual-system";
 
 type Filter = CandidateStatus;
@@ -289,13 +290,11 @@ export default function CandidatesPage() {
 
   return (
     <div className="min-h-screen bg-bg text-fg">
+      <TopNav active="week" />
       <div className="max-w-4xl mx-auto px-6 py-6">
         {/* Header */}
         <div className="flex items-start justify-between gap-3 mb-5">
           <div className="flex items-start gap-3 min-w-0">
-            <Link href="/" className="text-fg-muted hover:text-fg transition mt-1.5" title="回到看板">
-              <ArrowLeft size={18} />
-            </Link>
             <div>
               <h1 className="text-[20px] font-semibold flex items-center gap-2">
                 候选池
@@ -309,12 +308,6 @@ export default function CandidatesPage() {
             </div>
           </div>
           <div className="flex items-center gap-3 flex-shrink-0">
-            <Link
-              href="/achievements"
-              className="text-[12px] text-fg-muted hover:text-fg transition hidden sm:block"
-            >
-              成就库
-            </Link>
             <button
               onClick={() => setShowImport(true)}
               className="text-[12px] px-3 py-1.5 rounded-glass-sm font-medium bg-accent/10 text-accent border border-accent/40 hover:bg-accent/20 transition flex items-center gap-1.5"

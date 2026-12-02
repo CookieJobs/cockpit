@@ -50,7 +50,14 @@ const CHAT_PANEL_CLASS =
 const CHAT_LAUNCHER_CLASS =
   "fixed bottom-4 right-4 z-20 h-11 w-11 rounded-full border border-glass-border bg-bg-secondary/80 backdrop-blur-glass shadow-lg hover:bg-bg-tertiary transition flex items-center justify-center text-fg-muted hover:text-accent group md:static md:h-auto md:w-11 md:rounded-none md:shadow-none md:border-0 md:border-l md:flex-col md:items-center md:justify-start md:pt-4 md:gap-3";
 
-export function MainBoard({ refreshKey }: { refreshKey: number }) {
+export function MainBoard({
+  refreshKey,
+  embedded = false,
+}: {
+  refreshKey: number;
+  /** 嵌入 /board 页面时：外层已有 TopNav，隐藏本组件的品牌与导航，只保留右上工具区 */
+  embedded?: boolean;
+}) {
   const { data: snapshot, error: snapshotError, isLoading: snapshotLoading, mutate: refreshSnapshot } = useSWR<Snapshot>(
     "/api/snapshot",
     () => api.getSnapshot()
@@ -160,14 +167,16 @@ export function MainBoard({ refreshKey }: { refreshKey: number }) {
   }
 
   return (
-    <div className="flex h-screen bg-bg">
+    <div className={embedded ? "flex h-[calc(100vh-56px)] bg-bg" : "flex h-screen bg-bg"}>
       {/* 左栏:项目 + 任务 — 主视图,占主空间
        * 2026-08-23 v2 改: 玻璃拟态 wrapper (从 bg-bg-secondary 实色改成 glass) */}
       <div className="flex-1 min-w-0 border-r border-glass-border/50 flex flex-col bg-bg-secondary/30 backdrop-blur-glass">
         <div className="px-4 py-3 sm:px-5 sm:py-4 border-b border-glass-border/30 flex items-center gap-3">
-          <h1 className="shrink-0 text-[17px] font-semibold text-fg tracking-tight">
-            Cockpit
-          </h1>
+          {!embedded && (
+            <h1 className="shrink-0 text-[17px] font-semibold text-fg tracking-tight">
+              Cockpit
+            </h1>
+          )}
           <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto whitespace-nowrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-3">
             {/* LLM 状态徽章 — 2026-08-23 v2 改: 玻璃底替代平涂 */}
             {llmStatus && (
@@ -186,6 +195,7 @@ export function MainBoard({ refreshKey }: { refreshKey: number }) {
             )}
             {/* 待补追问徽章 (2026-08-01 立) - 拉 /api/reminders/pending, total=0 不显示 */}
             <FollowUpReminder />
+            {!embedded && (
             <Link
               href="/report"
               className="shrink-0 text-[12px] text-fg-secondary hover:text-accent transition px-2 py-1 rounded hover:bg-glass/[0.04] flex items-center gap-1"
@@ -194,19 +204,25 @@ export function MainBoard({ refreshKey }: { refreshKey: number }) {
               <Sparkles size={11} />
               写周报
             </Link>
-            <Link
-              href="/achievements"
-              className="shrink-0 text-[12px] text-fg-secondary hover:text-accent transition px-2 py-1 rounded hover:bg-glass/[0.04]"
-            >
-              成就
-            </Link>
-            {/* 2026-11-29 立: 候选池入口 — Agent/周报提交的候选在这里等用户认领 */}
-            <Link
-              href="/candidates"
-              className="shrink-0 text-[12px] text-fg-secondary hover:text-accent transition px-2 py-1 rounded hover:bg-glass/[0.04]"
-            >
-              候选
-            </Link>
+            )}
+            {!embedded && (
+              <>
+                <Link
+                  href="/achievements"
+                  className="shrink-0 text-[12px] text-fg-secondary hover:text-accent transition px-2 py-1 rounded hover:bg-glass/[0.04]"
+                >
+                  成就
+                </Link>
+                {/* 2026-11-29 立: 候选池入口 — Agent/周报提交的候选在这里等用户认领 */}
+                <Link
+                  href="/candidates"
+                  className="shrink-0 text-[12px] text-fg-secondary hover:text-accent transition px-2 py-1 rounded hover:bg-glass/[0.04]"
+                >
+                  候选
+                </Link>
+              </>
+            )}
+            {!embedded && (
             <Link
               href="/settings"
               className="shrink-0 text-fg-muted hover:text-fg transition p-1.5 rounded hover:bg-glass/[0.04]"
@@ -214,6 +230,7 @@ export function MainBoard({ refreshKey }: { refreshKey: number }) {
             >
               <Settings size={14} />
             </Link>
+            )}
             {/* 2026-08-23 v2 改: ThemeToggle 改只读指示器, 见 ThemeToggle.tsx */}
             <ThemeToggle />
           </div>

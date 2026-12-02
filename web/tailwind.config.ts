@@ -153,10 +153,11 @@ const config: Config = {
         "card-tight": "800px",
       },
       // 2026-08-23 加: 玻璃大圆角
+      // v3 (2026-12-02): 卡片圆角收敛到 12px 级（DESIGN.md：卡片上限 12–16px）
       borderRadius: {
-        glass: "20px",
-        "glass-sm": "14px",
-        "glass-lg": "28px",
+        glass: "12px",
+        "glass-sm": "10px",
+        "glass-lg": "16px",
       },
       // 2026-08-23 加: 数字 tabular-nums 已经在用, 加大字号 preset
       fontSize: {
